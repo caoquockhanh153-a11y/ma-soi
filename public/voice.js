@@ -1,0 +1,202 @@
+'use strict';
+/**
+ * VOICE CHAT – WebRTC mesh (mỗi người nối trực tiếp với mọi người, chỉ gửi âm thanh).
+ * Server (game.js) quyết định:
+ *   - speak  : mic của mình có được phát không
+ *   - hear[] : những ai mình được nghe
+ * File này chỉ việc BẬT/TẮT theo lệnh đó.
+ */
+const Voice = (() => {
+  let iceServers = [], myId = null, sendSignal = null;
+  let stream = null, micTrack = null;
+  let canSpeak = true, selfMuted = false, hearSet = new Set(), deafened = false;
+  const peers = new Map();
+  const levels = {};
+  let actx = null, localAn = null;
+  let hasMic = false;
+  const listeners = { status: () => {} };
+
+  function ac() {
+    if (!actx) { const A = window.AudioContext || window.webkitAudioContext; if (A) actx = new A(); }
+    if (actx && actx.state !== 'running') actx.resume().catch(() => {});
+    return actx;
+  }
+
+  function rms(an, buf) {
+    an.getByteTimeDomainData(buf);
+    let s = 0;
+    for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; s += v * v; }
+    return Math.min(1, Math.sqrt(s / buf.length) * 4);
+  }
+
+  function analyser(mediaStream) {
+    const c = ac();
+    if (!c) return null;
+    try {
+      const src = c.createMediaStreamSource(mediaStream);
+      const an = c.createAnalyser();
+      an.fftSize = 512;
+      src.connect(an);
+      return { an, buf: new Uint8Array(an.fftSize) };
+    } catch (e) { return null; }
+  }
+
+  async function start(cfg) {
+    iceServers = cfg.iceServers || [];
+    myId = cfg.myId;
+    sendSignal = cfg.signal;
+    if (stream) return true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+        video: false,
+      });
+      micTrack = stream.getAudioTracks()[0];
+      hasMic = true;
+      localAn = analyser(stream);
+      applyMic();
+      listeners.status();
+      return true;
+    } catch (e) {
+      console.warn('Không mở được micro:', e);
+      hasMic = false;
+      listeners.status(e);
+      return false;
+    }
+  }
+
+  function applyMic() { if (micTrack) micTrack.enabled = canSpeak && !selfMuted; }
+
+  function applyHear() {
+    for (const [id, p] of peers) if (p.audio) p.audio.muted = deafened || !hearSet.has(id);
+  }
+
+  /* ---------- Kết nối ---------- */
+  function makePeer(id) {
+    close(id);
+    const pc = new RTCPeerConnection({ iceServers });
+    const entry = { pc, pending: [], audio: null, an: null, failTimer: null };
+    peers.set(id, entry);
+    if (stream) stream.getTracks().forEach((t) => pc.addTrack(t, stream));
+    else pc.addTransceiver('audio', { direction: 'recvonly' });
+    pc.onicecandidate = (e) => { if (e.candidate) sendSignal(id, { candidate: e.candidate }); };
+    pc.ontrack = (e) => {
+      const ms = e.streams[0] || new MediaStream([e.track]);
+      if (!entry.audio) {
+        const a = document.createElement('audio');
+        a.autoplay = true; a.playsInline = true; a.style.display = 'none';
+        document.body.appendChild(a);
+        entry.audio = a;
+      }
+      entry.audio.srcObject = ms;
+      entry.audio.muted = deafened || !hearSet.has(id);
+      entry.audio.play().catch(() => {});
+      entry.an = analyser(ms);
+    };
+    pc.onconnectionstatechange = () => {
+      const s = pc.connectionState;
+      clearTimeout(entry.failTimer);
+      if (s === 'failed' || s === 'disconnected') {
+        entry.failTimer = setTimeout(() => {
+          if (!peers.has(id) || peers.get(id) !== entry) return;
+          if (pc.connectionState === 'connected') return;
+          if (myId < id) { makePeer(id); offer(id); } else { makePeer(id); sendSignal(id, { reset: true }); }
+        }, s === 'failed' ? 500 : 5000);
+      }
+      listeners.status();
+    };
+    return entry;
+  }
+
+  async function offer(id) {
+    const e = peers.get(id) || makePeer(id);
+    try {
+      const o = await e.pc.createOffer();
+      await e.pc.setLocalDescription(o);
+      sendSignal(id, { sdp: e.pc.localDescription });
+      limitBitrate(e.pc);
+    } catch (err) { console.warn('offer', err); }
+  }
+
+  function limitBitrate(pc) {
+    try {
+      pc.getSenders().forEach((s) => {
+        if (!s.track) return;
+        const p = s.getParameters();
+        if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+        p.encodings[0].maxBitrate = 28000;
+        s.setParameters(p).catch(() => {});
+      });
+    } catch (e) { /* trình duyệt không hỗ trợ */ }
+  }
+
+  function peerUp(id) {
+    if (id === myId || !window.RTCPeerConnection) return;
+    makePeer(id);
+    if (myId < id) offer(id); // người có id nhỏ hơn là bên gọi → tránh va chạm
+  }
+
+  function ensurePeer(id) {
+    const p = peers.get(id);
+    if (p && ['connected', 'connecting', 'new'].includes(p.pc.connectionState)) return;
+    peerUp(id);
+  }
+
+  function close(id) {
+    const p = peers.get(id);
+    if (!p) return;
+    clearTimeout(p.failTimer);
+    try { p.pc.close(); } catch (e) { /* */ }
+    if (p.audio) { p.audio.srcObject = null; p.audio.remove(); }
+    peers.delete(id);
+    levels[id] = 0;
+  }
+
+  async function onSignal(from, data) {
+    if (from === myId || !window.RTCPeerConnection) return;
+    try {
+      if (data.reset) { if (myId < from) { makePeer(from); offer(from); } return; }
+      let e = peers.get(from);
+      if (data.sdp) {
+        if (data.sdp.type === 'offer') {
+          if (!e || e.pc.remoteDescription) e = makePeer(from);
+          await e.pc.setRemoteDescription(data.sdp);
+          for (const c of e.pending) await e.pc.addIceCandidate(c).catch(() => {});
+          e.pending = [];
+          const ans = await e.pc.createAnswer();
+          await e.pc.setLocalDescription(ans);
+          sendSignal(from, { sdp: e.pc.localDescription });
+          limitBitrate(e.pc);
+        } else if (data.sdp.type === 'answer' && e && e.pc.signalingState === 'have-local-offer') {
+          await e.pc.setRemoteDescription(data.sdp);
+          for (const c of e.pending) await e.pc.addIceCandidate(c).catch(() => {});
+          e.pending = [];
+        }
+      } else if (data.candidate) {
+        if (!e) e = makePeer(from);
+        if (e.pc.remoteDescription) await e.pc.addIceCandidate(data.candidate).catch(() => {});
+        else e.pending.push(data.candidate);
+      }
+    } catch (err) { console.warn('signal', err); }
+  }
+
+  /* ---------- Vòng lặp đo mức âm (hiện ai đang nói) ---------- */
+  setInterval(() => {
+    if (localAn) levels[myId] = micTrack && micTrack.enabled ? rms(localAn.an, localAn.buf) : 0;
+    for (const [id, p] of peers) levels[id] = p.an && hearSet.has(id) && !deafened ? rms(p.an.an, p.an.buf) : 0;
+  }, 90);
+
+  return {
+    start, peerUp, ensurePeer, peerDown: close, onSignal, levels,
+    setPolicy(speak, hear) { canSpeak = !!speak; hearSet = new Set(hear); applyMic(); applyHear(); },
+    setSelfMute(m) { selfMuted = m; applyMic(); },
+    setDeafen(d) { deafened = d; applyHear(); },
+    get hasMic() { return hasMic; },
+    get selfMuted() { return selfMuted; },
+    onStatus(fn) { listeners.status = fn; },
+    unlock() { ac(); for (const p of peers.values()) if (p.audio) p.audio.play().catch(() => {}); },
+    connectedCount() { let n = 0; for (const p of peers.values()) if (p.pc.connectionState === 'connected') n++; return n; },
+    peerCount() { return peers.size; },
+    stop() { for (const id of [...peers.keys()]) close(id); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; hasMic = false; },
+  };
+})();
