@@ -247,3 +247,75 @@ body.nudge #scroll { animation: nudge .35s linear; }
 #accWhy { padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: rgba(255,255,255,.1); color: var(--text); font-size: 15px; }
 .dock-btn .lbl { font-size: 10.5px; }
 @media (min-width: 780px) { .emo { font-size: 44px; } }
+
+/* =====================================================================
+   V4 – GIAO DIỆN LUNG LINH (ghi đè, nhẹ: không backdrop-filter trên vùng cuộn)
+   ===================================================================== */
+:root { --gold: #ffd479; --gold2: #ff9d4d; --violet: #8f7bff; --rose: #ff5fa2; --r: 22px; }
+body {
+  background:
+    radial-gradient(1200px 600px at 15% -10%, color-mix(in srgb, var(--violet) 28%, transparent), transparent 60%),
+    radial-gradient(900px 500px at 100% 20%, color-mix(in srgb, var(--rose) 16%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--bg1), var(--bg2)) fixed;
+}
+/* thẻ kính có viền gradient */
+.card {
+  position: relative; border: 1px solid transparent; border-radius: var(--r);
+  background:
+    linear-gradient(var(--glass), var(--glass)) padding-box,
+    linear-gradient(145deg, rgba(255, 255, 255, .38), rgba(255, 255, 255, .04) 40%, color-mix(in srgb, var(--accent) 45%, transparent)) border-box;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.card h2 { background: linear-gradient(90deg, #fff, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* nút */
+.btn { border-radius: 16px; letter-spacing: .01em; box-shadow: 0 4px 14px rgba(0, 0, 0, .25), inset 0 1px 0 rgba(255, 255, 255, .15); }
+.btn.primary { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, #fff), var(--accent) 55%, color-mix(in srgb, var(--accent) 70%, #a35)); box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, .5); }
+.btn.danger { box-shadow: 0 8px 22px rgba(255, 75, 100, .35), inset 0 1px 0 rgba(255, 255, 255, .3); }
+input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); outline: none; }
+/* trang chủ */
+.hero h1 {
+  background: linear-gradient(180deg, #fff 10%, var(--gold) 55%, var(--gold2)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 6px 22px rgba(255, 170, 80, .45)); text-shadow: none;
+}
+.moon-hero { box-shadow: 0 0 0 10px rgba(255, 255, 255, .05), 0 0 0 26px rgba(255, 255, 255, .03), 0 0 90px 18px rgba(200, 210, 255, .38); }
+.rg { background: linear-gradient(135deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .03)); border-radius: 16px; }
+.rg b { font-family: var(--display); font-size: 16px; }
+.roles-grid { max-height: 520px; overflow-y: auto; }
+/* thanh trên cùng */
+#top-bar { background: linear-gradient(rgba(0, 0, 0, .5), transparent); }
+#phaseName { background: linear-gradient(90deg, #fff, var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.chip { background: linear-gradient(135deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .05)); }
+.chip.role { background: linear-gradient(135deg, var(--gold), var(--gold2)); color: #3a1d10; box-shadow: 0 4px 14px rgba(255, 160, 60, .4); }
+.chip.role.wolf { background: linear-gradient(135deg, #ff6b81, #d11f45); color: #fff; box-shadow: 0 4px 14px rgba(255, 60, 90, .5); }
+/* ô người chơi */
+.tile {
+  border-radius: 18px; border: 1px solid transparent;
+  background: linear-gradient(var(--glass), var(--glass)) padding-box, linear-gradient(160deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, .03) 50%, rgba(255, 255, 255, .12)) border-box;
+}
+.tile.me { background: linear-gradient(var(--glass2), var(--glass2)) padding-box, linear-gradient(160deg, var(--gold), transparent 60%, var(--accent)) border-box; }
+.tile .av { background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, .5), rgba(255, 255, 255, .08) 62%), linear-gradient(160deg, var(--violet), var(--rose)); background-blend-mode: screen, normal; box-shadow: inset 0 -4px 10px rgba(0, 0, 0, .25), 0 0 0 calc(2px + var(--lvl) * 6px) rgba(98, 229, 164, calc(.18 + var(--lvl) * .75)); }
+.tile.pickable { border-style: solid; border-color: var(--accent); }
+.tile.picked { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 95%, #fff), var(--accent)); box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 45%, transparent); }
+/* khung chat mượt */
+#feed { border-radius: 22px; contain: layout paint; background: linear-gradient(180deg, rgba(0, 0, 0, .22), rgba(0, 0, 0, .34)); }
+.msgs { contain: content; scroll-behavior: auto; -webkit-overflow-scrolling: touch; gap: 6px; padding: 10px; }
+.msg { animation: msgIn .16s ease-out; max-width: 92%; }
+@keyframes msgIn { from { opacity: 0; transform: translateY(6px); } }
+.msg .mav { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; background: rgba(255, 255, 255, .12); flex: none; }
+.msg .bub { font-size: 15px; line-height: 1.35; padding: 6px 12px 7px; background: rgba(255, 255, 255, .15); }
+.msg.mine .bub { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 60%, transparent), color-mix(in srgb, var(--accent) 30%, transparent)); }
+.chat-form { gap: 8px; padding: 8px; align-items: center; background: rgba(0, 0, 0, .3); }
+.chat-form input { padding: 11px 16px; font-size: 16px; min-height: 44px; background: rgba(255, 255, 255, .1); }
+.chat-form .send { width: 44px; height: 44px; background: linear-gradient(135deg, var(--gold), var(--gold2)); color: #3a1d10; font-size: 18px; box-shadow: 0 4px 14px rgba(255, 160, 60, .4); }
+.chat-form .send:active, .qbtn:active { transform: scale(.9); }
+.qbtn { width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1.5px solid var(--line); background: rgba(255, 255, 255, .08); font-size: 18px; }
+.quick { display: flex; gap: 6px; overflow-x: auto; padding: 6px 8px; border-top: 1px solid var(--line); background: rgba(0, 0, 0, .2); scrollbar-width: none; }
+.quick::-webkit-scrollbar { display: none; }
+.quick button { flex: none; padding: 7px 12px; border-radius: 999px; border: 1.5px solid var(--line); background: rgba(255, 255, 255, .1); font-size: 13.5px; white-space: nowrap; }
+.quick button:active { background: var(--accent); color: var(--accent-ink); }
+/* dock */
+.dock { background: linear-gradient(180deg, rgba(10, 12, 36, .72), rgba(4, 5, 20, .9)); border-top: 1px solid var(--line); }
+.dock-btn:active { transform: scale(.92); }
+/* hiệu năng trên máy yếu */
+@media (max-width: 700px) { .card, .tile, #feed { box-shadow: none; } }
+@media (hover: none) { .btn:hover { filter: none; } }

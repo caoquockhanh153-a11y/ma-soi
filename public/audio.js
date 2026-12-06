@@ -60,7 +60,7 @@ const Sfx = (() => {
       node.connect(f); node = f;
     }
     node.connect(g);
-    g.connect(dry);
+    g.connect(o.out || dry);
     if (o.rev && !LITE) { const s = ctx.createGain(); s.gain.value = o.rev; g.connect(s); s.connect(wet); }
     if (o.vib) {
       const l = ctx.createOscillator(), lg = ctx.createGain();
@@ -83,7 +83,7 @@ const Sfx = (() => {
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(vol, t0 + a);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    s.connect(f); f.connect(g); g.connect(dry);
+    s.connect(f); f.connect(g); g.connect(o.out || dry);
     if (o.rev && !LITE) { const r = ctx.createGain(); r.gain.value = o.rev; g.connect(r); r.connect(wet); }
     s.start(t0, Math.random()); s.stop(t0 + dur + 0.1);
   }
@@ -144,7 +144,9 @@ const Sfx = (() => {
     },
 
     wake_cupid() { lib.wake(660); }, wake_guard() { lib.wake(520); }, wake_wolf() { lib.wake(180, 'sawtooth'); lib.wolf_howl(0, 1.25, 0.12); },
-    wake_seer() { lib.wake(880); }, wake_elder() { lib.wake(440); }, wake_tanner() { lib.wake(500); }, wake_witch() { lib.wake(600); },
+    wake_seer() { lib.wake(880); }, wake_elder() { lib.wake(440); }, wake_tanner() { lib.wake(500); }, wake_assassin() { lib.wake(240, 'sawtooth'); }, wake_detective() { lib.wake(740); },
+    curse() { tone({ type: 'sawtooth', f: 90, f2: 45, dur: 1.6, vol: 0.2, filter: 'lowpass', fq: 400, rev: 0.7 }); lib.wolf_howl(0.2, 0.9, 0.2); },
+    fool() { for (const [i, f] of [392, 330, 262].entries()) tone({ type: 'square', f, t: i * 0.16, dur: 0.25, vol: 0.1, filter: 'lowpass', fq: 1200, rev: 0.3 }); }, wake_witch() { lib.wake(600); },
     wake(f = 600, type = 'sine') {
       tone({ type, f, dur: 1.4, vol: 0.16, a: 0.01, rev: 0.7, filter: type === 'sawtooth' ? 'lowpass' : undefined, fq: 500 });
       tone({ type: 'sine', f: f * 2, dur: 1.0, vol: 0.06, rev: 0.7 });
@@ -247,6 +249,8 @@ const Sfx = (() => {
       for (const [i, f] of [392, 330, 392, 523, 392, 659].entries()) tone({ type: 'square', f, t: i * 0.14, dur: 0.3, vol: 0.07, filter: 'lowpass', fq: 1800 });
       lib.win_village && lib.win_village();
     },
+    win_assassin() { tone({ type: 'sawtooth', f: 98, f2: 49, dur: 2.2, vol: 0.2, filter: 'lowpass', fq: 500, rev: 0.7 }); thump(0.1, 1); thump(0.7, 0.9); },
+    win_draw() { for (const [i, f] of [392, 330, 294].entries()) tone({ type: 'triangle', f, t: i * 0.4, dur: 1.4, vol: 0.1, rev: 0.8 }); },
     win_lovers() {
       for (const [i, f] of [784, 988, 1175, 1568, 1175, 988, 1568].entries()) tone({ type: 'sine', f, t: i * 0.2, dur: 1.4, vol: 0.1, rev: 0.9 });
       lib.heart();
@@ -276,7 +280,24 @@ const Sfx = (() => {
     const lfo = (target, rate, depth) => { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = rate; lg.gain.value = depth * LOUD; l.connect(lg); lg.connect(target); l.start(); nodes.push(l); };
     const every = (fn, ms) => timers.push(setInterval(() => { try { fn(); } catch (e) { /* */ } }, ms));
     let step = 0;
-    if (kind === 'night') {
+    // ---- bộ tạo nhạc: nốt gảy kiểu đàn tranh, trống taiko, bè trầm (theo mẫu: Sol thứ ~89 BPM, nền La thứ u tối) ----
+    const seq = (bpm, fn, spb = 2) => { let n = 0, next = now() + 0.15; const dt = 60 / bpm / spb; timers.push(setInterval(() => { while (next < now() + 0.2) { try { fn(n++, next - now()); } catch (e) { /* */ } next += dt; } }, 30)); };
+    const pluck = (f, t, v = 0.1) => { tone({ type: 'sawtooth', f, t, dur: 1.3, vol: v, a: 0.004, filter: 'lowpass', fq: 2400, q: 2, rev: 0.7, out: g }); tone({ type: 'triangle', f: f * 2, t, dur: 0.7, vol: v * 0.45, a: 0.003, rev: 0.7, out: g }); };
+    const bassN = (f, t, v = 0.2) => tone({ type: 'sine', f, t, dur: 0.9, vol: v, a: 0.01, out: g });
+    const taiko = (t, v = 0.4) => { tone({ type: 'sine', f: 150, f2: 52, t, dur: 0.55, vol: v, a: 0.002, rev: 0.4, out: g }); noise({ type: 'lowpass', f: 700, dur: 0.12, vol: v * 0.35, t, out: g }); };
+    const shaker = (t, v = 0.05) => noise({ type: 'highpass', f: 6000, dur: 0.05, vol: v, t, out: g });
+    const G4 = 392, Bb4 = 466.2, C5 = 523.3, D5 = 587.3, F5 = 698.5, G5 = 784, D4 = 293.7, F4 = 349.2, N = 0;
+    const THEME = [G4, N, Bb4, N, C5, N, D5, N, C5, N, Bb4, N, G4, N, D4, N, G4, N, Bb4, C5, D5, N, F5, N, D5, N, C5, N, Bb4, N, G4, N];
+    const DAYM = [D5, N, C5, Bb4, G4, N, Bb4, C5, D5, N, F5, D5, C5, N, Bb4, N];
+    if (kind === 'lobby') {
+      mk('triangle', 98, 0.03, 'lowpass', 400); mk('sine', 146.8, 0.02);
+      seq(89, (s, t) => {
+        const m = THEME[s % 32]; if (m) pluck(m, t, 0.1);
+        if (s % 8 === 0) { bassN(98, t, 0.22); taiko(t, 0.38); } else if (s % 8 === 4) { bassN(146.8, t, 0.14); taiko(t, 0.16); }
+        if (s % 16 === 12) taiko(t, 0.22);
+        if (s % 2 === 1) shaker(t, 0.04);
+      });
+    } else if (kind === 'night') {
       mk('sine', 55, 0.07); const d = mk('sawtooth', 82.4, 0.025, 'lowpass', 170); lfo(d.og.gain, 0.12, 0.015);
       const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 4800; bp.Q.value = 14;
@@ -294,16 +315,17 @@ const Sfx = (() => {
       const mel = [146.8, 138.6, 146.8, 164.8, 155.6, 146.8];
       every(() => bell(mel[step++ % mel.length], 0, 0.04), 2600);
     } else if (kind === 'day') {
-      mk('triangle', 130.8, 0.035); mk('triangle', 196, 0.025); mk('triangle', 164.8, 0.025);
+      mk('triangle', 98, 0.03, 'lowpass', 500);
+      seq(89, (s, t) => { const m = DAYM[s % 16]; if (m) pluck(m, t, 0.085); if (s % 8 === 0) bassN(98, t, 0.16); if (s % 8 === 4) bassN(130.8, t, 0.1); if (s % 2 === 1) shaker(t, 0.035); if (s % 16 === 0) taiko(t, 0.18); });
+      mk('triangle', 130.8, 0.02); mk('triangle', 196, 0.015);
       every(() => { const b = 2400 + Math.random() * 1600; tone({ type: 'sine', f: b, f2: b * 1.3, dur: 0.1, vol: 0.05, rev: 0.4 }); }, 2100);
-      const mel = [392, 440, 523.3, 440, 392, 329.6];
-      every(() => bell(mel[step++ % mel.length], 0, 0.05), 2800);
     } else if (kind === 'vote') {
       const a = mk('sawtooth', 65.4, 0.055, 'lowpass', 250); lfo(a.og.gain, 0.6, 0.03);
       // nhịp trống trận: dum . dum-dum . càng lúc càng gấp
       const pat = [1, 0, 0.6, 0.6, 1, 0, 0.6, 0.9];
       every(() => { const v = pat[step++ % pat.length]; if (v) tom(v === 1 ? 70 : 90, 0.35 * v); }, 420);
       every(() => lib.heartbeat(1), 1200);
+      seq(143, (s, t) => { const o = [G4, N, Bb4, N, D5, N, C5, N][s % 8]; if (o) pluck(o, t, 0.07); });
     }
     amb = { kind, gain: g, stop() { nodes.forEach((n) => { try { n.stop(); } catch (e) { /* */ } }); timers.forEach(clearInterval); try { g.disconnect(); } catch (e) { /* */ } } };
   }

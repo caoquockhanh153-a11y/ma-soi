@@ -20,8 +20,15 @@
     cupid:    { name: 'Cupid',    team: 'village', emoji: '💘' },
     elder:    { name: 'Già làng', team: 'village', emoji: '👴' },
     tanner:   { name: 'Kẻ chán đời', team: 'tanner', emoji: '🤡' },
+    girl:     { name: 'Cô bé',    team: 'village', emoji: '👧' },
+    wolfcub:  { name: 'Sói con',  team: 'wolf',    emoji: '🐺' },
+    assassin: { name: 'Sát thủ',  team: 'assassin', emoji: '🗡️' },
+    fool:     { name: 'Kẻ ngốc',  team: 'village', emoji: '🤪' },
+    cursed:   { name: 'Người nguyền', team: 'village', emoji: '🎭' },
+    detective:{ name: 'Thám tử',  team: 'village', emoji: '🕵️' },
   };
-  const SPECIAL_ORDER = ['seer', 'guard', 'witch', 'hunter', 'cupid', 'elder', 'tanner'];
+  const isWolf = (p) => !!p && (p.role === 'wolf' || p.role === 'wolfcub');
+  const SPECIAL_ORDER = ['seer', 'guard', 'witch', 'hunter', 'cupid', 'girl', 'detective', 'elder', 'cursed', 'fool', 'assassin', 'tanner', 'wolfcub'];
   const EV_KINDS = { lie: 'Nói dối / mâu thuẫn', vote: 'Phiếu bầu đáng ngờ', act: 'Hành vi lạ', claim: 'Tự xưng vai giả', info: 'Có thông tin từ vai của tôi' };
   const EMOTES = ['🤣', '🥲', '😏', '🙄', '🙂‍↕️', '😱', '😡', '🤔', '😇', '🤫', '👍', '👎', '❤️', '🔥', '👀', '💀'];
   const AVATARS = ['🦊', '🐻', '🐼', '🐯', '🦁', '🐸', '🐵', '🦄', '🐙', '🦉', '🐧', '🐨', '🦝', '🐰', '🐷', '🐮', '🦔', '🐲', '🦖', '🐢', '🦅', '🐺', '🦌', '🐹'];
@@ -45,7 +52,7 @@
     return {
       discuss: 120, defense: 25, vote: 30, nightStep: 25, wolfStep: 40,
       revealRoles: true, deadSeeAll: true,
-      roles: { seer: true, guard: true, witch: true, hunter: true, cupid: true, elder: true, tanner: false },
+      roles: { seer: true, guard: true, witch: true, hunter: true, cupid: true, girl: true, detective: true, elder: true, cursed: true, fool: true, assassin: false, tanner: false, wolfcub: true },
     };
   }
 
@@ -118,7 +125,7 @@
       if (this.players[uid]) return this.players[uid];
       const used = new Set(Object.values(this.players).map((p) => p.avatar));
       const av = avatar && !used.has(avatar) ? avatar : (AVATARS.find((a) => !used.has(a)) || AVATARS[this.order.length % AVATARS.length]);
-      const p = { uid, name: String(name || 'Người chơi').slice(0, 16), avatar: av, connected: true, joined: joined || this.now(), role: null, alive: true, lover: null, accuse: null, ready: false, cause: null, seerLog: [] };
+      const p = { uid, name: String(name || 'Người chơi').slice(0, 16), avatar: av, connected: true, joined: joined || this.now(), role: null, alive: true, lover: null, accuse: null, ready: false, cause: null, seerLog: [], peekLog: [], detLog: [], noVote: false };
       this.players[uid] = p;
       this.order.push(uid);
       this.checkAuto();
@@ -168,11 +175,11 @@
       this.cancel();
       this.phase = 'lobby'; this.day = 0; this.step = null; this.night = null;
       this.candidates = []; this.defIdx = 0; this.speakerId = null; this.hunterId = null;
-      this.hunterShot = false; this.pendingHunter = null; this.afterHunterCont = null; this.elderUsed = false; this.tannerWon = false;
+      this.hunterShot = false; this.pendingHunter = null; this.afterHunterCont = null; this.elderUsed = false; this.tannerWon = false; this.cubDead = false;
       this.votes = {}; this.voteClosing = false; this.tally = null; this.hanged = null; this.winner = null;
       this.log = []; this.logSeq = 0; this.witch = { save: true, poison: true }; this.lastGuard = null; this.roleList = {};
       this.gameId = null;
-      for (const p of Object.values(this.players)) { p.role = null; p.alive = true; p.lover = null; p.accuse = null; p.ready = false; p.cause = null; p.seerLog = []; }
+      for (const p of Object.values(this.players)) { p.role = null; p.alive = true; p.lover = null; p.accuse = null; p.ready = false; p.cause = null; p.seerLog = []; p.peekLog = []; p.detLog = []; p.noVote = false; }
     }
 
     setSettings(s) {
@@ -201,12 +208,12 @@
       const players = { ...this.players }, order = [...this.order];
       this.resetGame();
       this.players = players; this.order = order;
-      for (const p of Object.values(this.players)) { p.role = null; p.alive = true; p.lover = null; p.accuse = null; p.ready = false; p.cause = null; p.seerLog = []; }
+      for (const p of Object.values(this.players)) { p.role = null; p.alive = true; p.lover = null; p.accuse = null; p.ready = false; p.cause = null; p.seerLog = []; p.peekLog = []; p.detLog = []; p.noVote = false; }
       this.gameId = Date.now().toString(36) + rid(3);
       const wolves = wolfCount(n);
-      const specials = SPECIAL_ORDER.filter((r) => this.settings.roles[r]).slice(0, Math.max(0, n - wolves - 1));
+      const specials = SPECIAL_ORDER.filter((r) => r !== 'wolfcub' && this.settings.roles[r]).slice(0, Math.max(0, n - wolves - 1));
       const roles = [];
-      for (let i = 0; i < wolves; i++) roles.push('wolf');
+      for (let i = 0; i < wolves; i++) roles.push(i === 0 && wolves >= 2 && this.settings.roles.wolfcub ? 'wolfcub' : 'wolf');
       roles.push(...specials);
       while (roles.length < n) roles.push('villager');
       shuffle(roles);
@@ -224,7 +231,7 @@
 
     has(role) { return !!this.roleList[role]; }
     alive() { return this.order.map((u) => this.players[u]).filter((p) => p && p.alive); }
-    aliveWith(role) { return this.alive().filter((p) => p.role === role); }
+    aliveWith(role) { return this.alive().filter((p) => (role === 'wolf' ? isWolf(p) : p.role === role)); }
 
     /* ---------------- ĐÊM ---------------- */
     startNight() {
@@ -233,9 +240,12 @@
       if (this.day === 1 && this.has('cupid')) steps.push('cupid');
       if (this.has('guard')) steps.push('guard');
       steps.push('wolf');
+      if (this.has('assassin')) steps.push('assassin');
       if (this.has('seer')) steps.push('seer');
+      if (this.has('detective')) steps.push('detective');
       if (this.has('witch')) steps.push('witch');
-      this.night = { n: this.day, steps, idx: -1, closing: false, prevGuard: this.lastGuard, cupidDone: false, guardTarget: null, wolfVotes: {}, wolfTarget: null, seerDone: false, witchVictim: null, saved: false, poison: null };
+      const rage = !!this.cubDead; this.cubDead = false;
+      this.night = { rage, wolfTarget2: null, peeked: false, girlCaught: false, assKill: null, detDone: false, assDone: false, n: this.day, steps, idx: -1, closing: false, prevGuard: this.lastGuard, cupidDone: false, guardTarget: null, wolfVotes: {}, wolfTarget: null, seerDone: false, witchVictim: null, saved: false, poison: null };
       this.phase = 'night'; this.step = null; this.speakerId = null;
       for (const p of Object.values(this.players)) { p.accuse = null; p.ready = false; }
       this.pushLog(`🌙 Đêm thứ ${this.day} buông xuống.`, 'night');
@@ -257,7 +267,7 @@
       this.step = name;
       const wake = {
         cupid: 'Cupid hãy thức dậy, chọn hai người trở thành đôi tình nhân.', guard: 'Bảo vệ hãy thức dậy, chọn một người để che chở đêm nay.',
-        wolf: 'Ma Sói hãy thức dậy, thì thầm và chọn nạn nhân của đêm nay.', seer: 'Tiên tri hãy thức dậy, chọn một người để soi.', witch: 'Phù thủy hãy thức dậy.',
+        wolf: 'Ma Sói hãy thức dậy, thì thầm và chọn nạn nhân của đêm nay.', assassin: 'Sát thủ hãy thức dậy, chọn một người để thủ tiêu.', detective: 'Thám tử hãy thức dậy, chọn hai người để so sánh.', seer: 'Tiên tri hãy thức dậy, chọn một người để soi.', witch: 'Phù thủy hãy thức dậy.',
       };
       this.fx({ sfx: 'wake_' + name, say: wake[name], banner: { text: `${ROLES[name].name} thức dậy…`, kind: 'night' } });
       this.dirty();
@@ -272,9 +282,12 @@
         const c = shuffle(this.alive().map((p) => p.uid)).slice(0, 2);
         if (this.aliveWith('cupid').length && c.length === 2) this.setLovers(c[0], c[1]);
       }
-      if (name === 'wolf') n.wolfTarget = this.computeWolfTarget();
+      if (name === 'wolf') {
+        n.wolfTarget = this.computeWolfTarget();
+        if (n.rage) { const c = this.alive().filter((p) => !isWolf(p) && p.uid !== n.wolfTarget); if (c.length) n.wolfTarget2 = shuffle(c)[0].uid; }
+      }
       this.step = null; n.closing = false;
-      const sleep = { cupid: 'Cupid', guard: 'Bảo vệ', wolf: 'Ma Sói', seer: 'Tiên tri', witch: 'Phù thủy' };
+      const sleep = { cupid: 'Cupid', guard: 'Bảo vệ', wolf: 'Ma Sói', seer: 'Tiên tri', witch: 'Phù thủy', assassin: 'Sát thủ', detective: 'Thám tử' };
       this.fx({ sfx: 'sleep', say: `${sleep[name]} hãy nhắm mắt lại.` });
       this.dirty();
       this.sched(this.T(3500), 'runStep', n.idx + 1);
@@ -291,7 +304,7 @@
       const tally = {};
       for (const [wid, t] of Object.entries(this.night.wolfVotes)) {
         const w = this.players[wid];
-        if (w && w.alive && w.role === 'wolf' && this.players[t] && this.players[t].alive) tally[t] = (tally[t] || 0) + 1;
+        if (w && w.alive && isWolf(w) && this.players[t] && this.players[t].alive) tally[t] = (tally[t] || 0) + 1;
       }
       const max = Math.max(0, ...Object.values(tally));
       if (!max) return null;
@@ -319,12 +332,25 @@
     dawnReveal() {
       const n = this.night;
       const deaths = [];
-      if (n.wolfTarget && n.wolfTarget !== n.guardTarget && !n.saved) {
-        const wt = this.players[n.wolfTarget];
-        if (wt && wt.role === 'elder' && !this.elderUsed) { this.elderUsed = true; this.pushLog('👴 Có người bị Sói tấn công nhưng đã sống sót!', 'info'); } // Già làng chịu được 1 lần cắn
-        else deaths.push(n.wolfTarget);
-      }
+      const bite = (id) => {
+        const wt = this.players[id];
+        if (!wt || !wt.alive) return;
+        if (wt.role === 'elder' && !this.elderUsed) { this.elderUsed = true; this.pushLog('👴 Có người bị Sói tấn công nhưng đã sống sót!', 'info'); return; }
+        if (wt.role === 'cursed') {
+          wt.role = 'wolf';
+          this.fx({ sfx: 'curse', say: 'Bạn bị Sói cắn, nhưng lời nguyền đã biến bạn thành Ma Sói!', banner: { text: 'Bạn đã hóa thành MA SÓI 🐺', kind: 'death' } }, [wt.uid]);
+          this.fx({ sfx: 'click', say: 'Bầy sói có thêm một thành viên mới.' }, this.aliveWith('wolf').filter((w) => w.uid !== wt.uid).map((w) => w.uid));
+          this.pushLog('🎭 Có người bị Sói cắn nhưng không chết…', 'info');
+          return;
+        }
+        deaths.push(id);
+      };
+      if (n.wolfTarget && n.wolfTarget !== n.guardTarget && !n.saved) bite(n.wolfTarget);
+      if (n.wolfTarget2 && n.wolfTarget2 !== n.guardTarget) bite(n.wolfTarget2);
+      if (n.girlCaught) { const g = this.players[n.girlCaught]; if (g && g.alive) deaths.push(g.uid); }
+      if (n.assKill && n.assKill !== n.guardTarget) deaths.push(n.assKill);
       if (n.poison) deaths.push(n.poison);
+      for (let i = deaths.length - 1; i >= 0; i--) if (deaths.indexOf(deaths[i]) !== i) deaths.splice(i, 1);
       if (!deaths.length) {
         this.pushLog('☀️ Đêm qua yên bình, không ai chết.', 'day');
         this.fx({ sfx: 'peace', say: 'Đêm qua không ai chết. Cả làng bình an.', banner: { text: 'Đêm qua không ai chết', kind: 'day' } });
@@ -342,6 +368,7 @@
         const p = this.players[id];
         if (!p || !p.alive) continue;
         p.alive = false; p.cause = c; dead.push(p);
+        if (p.role === 'wolfcub') { this.cubDead = true; this.pushLog('🐺 Sói con đã chết! Đêm tới bầy sói sẽ điên cuồng cắn 2 người.', 'info'); }
         if (p.role === 'hunter' && !this.hunterShot) { this.hunterShot = true; this.pendingHunter = p.uid; }
         if (p.lover) { const l = this.players[p.lover]; if (l && l.alive) q.push({ id: l.uid, cause: 'love' }); }
       }
@@ -390,13 +417,16 @@
 
     checkWin() {
       const alive = this.alive();
-      const wolves = alive.filter((p) => p.role === 'wolf').length;
+      const wolves = alive.filter(isWolf).length;
+      const ass = alive.filter((p) => p.role === 'assassin').length;
       const others = alive.length - wolves;
       let winner = null;
       if (this.tannerWon) winner = 'tanner';
-      else if (alive.length === 2 && alive[0].lover === alive[1].uid && alive[1].lover === alive[0].uid && (alive[0].role === 'wolf') !== (alive[1].role === 'wolf')) winner = 'lovers';
-      else if (wolves === 0) winner = 'village';
-      else if (wolves >= others) winner = 'wolf';
+      else if (alive.length === 0) winner = 'draw';
+      else if (alive.length === 2 && alive[0].lover === alive[1].uid && alive[1].lover === alive[0].uid && isWolf(alive[0]) !== isWolf(alive[1])) winner = 'lovers';
+      else if (ass && (alive.length === 1 || (wolves === 0 && alive.length === 2))) winner = 'assassin';
+      else if (wolves === 0 && !ass) winner = 'village';
+      else if (wolves > 0 && !ass && wolves >= others) winner = 'wolf';
       if (!winner) return false;
       this.gameOver(winner);
       return true;
@@ -405,7 +435,7 @@
     gameOver(winner) {
       this.cancel();
       this.winner = winner; this.phase = 'over'; this.step = null;
-      const msg = { village: 'Dân làng đã chiến thắng! Tất cả Ma Sói đã bị diệt trừ.', wolf: 'Ma Sói đã chiến thắng! Ngôi làng chìm trong bóng tối.', lovers: 'Đôi tình nhân đã chiến thắng! Tình yêu mạnh hơn mọi lời nguyền.', tanner: 'Kẻ chán đời đã chiến thắng! Hắn cố tình để làng treo cổ mình.' }[winner];
+      const msg = { village: 'Dân làng đã chiến thắng! Tất cả Ma Sói đã bị diệt trừ.', wolf: 'Ma Sói đã chiến thắng! Ngôi làng chìm trong bóng tối.', lovers: 'Đôi tình nhân đã chiến thắng! Tình yêu mạnh hơn mọi lời nguyền.', tanner: 'Kẻ chán đời đã chiến thắng! Hắn cố tình để làng treo cổ mình.', assassin: 'Sát thủ đã chiến thắng! Hắn là kẻ sống sót cuối cùng.', draw: 'Tất cả cùng gục ngã. Ván này hòa!' }[winner];
       this.pushLog('🏆 ' + msg, 'win');
       this.fx({ sfx: 'win_' + winner, say: msg, banner: { text: msg, kind: 'win' }, winner });
       this.dirty();
@@ -415,7 +445,7 @@
       const players = this.players, order = this.order;
       this.resetGame();
       this.players = players; this.order = order;
-      for (const p of Object.values(this.players)) { p.role = null; p.alive = true; p.lover = null; p.accuse = null; p.ready = false; p.cause = null; p.seerLog = []; }
+      for (const p of Object.values(this.players)) { p.role = null; p.alive = true; p.lover = null; p.accuse = null; p.ready = false; p.cause = null; p.seerLog = []; p.peekLog = []; p.detLog = []; p.noVote = false; }
       for (const uid of [...this.order]) if (!this.players[uid].connected) this.removePlayer(uid);
       this.dirty(); this.checkAuto();
     }
@@ -423,7 +453,7 @@
       const players = this.players, order = this.order;
       this.resetGame();
       this.players = players; this.order = order;
-      for (const p of Object.values(this.players)) { p.role = null; p.alive = true; p.lover = null; p.accuse = null; p.ready = false; p.cause = null; p.seerLog = []; }
+      for (const p of Object.values(this.players)) { p.role = null; p.alive = true; p.lover = null; p.accuse = null; p.ready = false; p.cause = null; p.seerLog = []; p.peekLog = []; p.detLog = []; p.noVote = false; }
       for (const uid of [...this.order]) if (!this.players[uid].connected) this.removePlayer(uid);
       this.dirty();
     }
@@ -510,12 +540,12 @@
     }
 
     castVote(p, target) {
-      if (this.phase !== 'vote' || !p.alive || this.voteClosing) return;
+      if (this.phase !== 'vote' || !p.alive || p.noVote || this.voteClosing) return;
       if (target !== 'skip' && !this.candidates.includes(target)) return;
       this.votes[p.uid] = target;
       this.fx({ sfx: 'click' }, [p.uid]);
       this.dirty();
-      const voters = this.alive().filter((x) => x.connected);
+      const voters = this.alive().filter((x) => x.connected && !x.noVote);
       if (voters.every((x) => this.votes[x.uid])) { this.voteClosing = true; this.sched(this.T(1800), 'endVote'); }
     }
 
@@ -548,7 +578,16 @@
         this.dirty();
         this.sched(this.T(6000), 'startNight');
       } else {
-        if (this.players[hanged] && this.players[hanged].role === 'tanner') this.tannerWon = true;
+        const hp = this.players[hanged];
+        if (hp && hp.role === 'fool' && !hp.noVote) {
+          hp.noVote = true;
+          this.pushLog(`🤪 ${hp.name} là Kẻ ngốc! Làng tha mạng nhưng tước quyền bỏ phiếu của người này.`, 'day');
+          this.fx({ sfx: 'fool', say: `${hp.name} là Kẻ ngốc! Làng tha mạng, nhưng từ nay không còn quyền bỏ phiếu.`, banner: { text: `🤪 ${hp.name} là Kẻ ngốc!`, kind: 'day' } });
+          this.dirty();
+          this.sched(this.T(6500), 'startNight');
+          return;
+        }
+        if (hp && hp.role === 'tanner') this.tannerWon = true;
         this.killPlayers([hanged], 'vote', 'night');
       }
     }
@@ -597,7 +636,7 @@
           if (target.uid === n.prevGuard) return 'Không được bảo vệ cùng một người 2 đêm liên tiếp.';
           n.guardTarget = target.uid; this.fx({ sfx: 'shield' }, [uid]); this.finishSoon(1500); this.dirty(); return null;
         case 'wolfvote': {
-          if (this.step !== 'wolf' || p.role !== 'wolf' || !target || !target.alive || target.role === 'wolf') return null;
+          if (this.step !== 'wolf' || !isWolf(p) || !target || !target.alive || isWolf(target)) return null;
           n.wolfVotes[uid] = target.uid;
           const wolves = this.aliveWith('wolf');
           this.fx({ sfx: 'click' }, wolves.map((w) => w.uid));
@@ -609,9 +648,39 @@
         case 'seer': {
           if (this.step !== 'seer' || p.role !== 'seer' || n.seerDone || !target || !target.alive || target.uid === uid) return null;
           n.seerDone = true;
-          const isWolf = target.role === 'wolf';
-          p.seerLog.push({ id: target.uid, name: target.name, isWolf, day: this.day });
-          this.fx({ sfx: isWolf ? 'seer_wolf' : 'seer_good', say: isWolf ? `${target.name} là Ma Sói!` : `${target.name} không phải Ma Sói.`, banner: { text: isWolf ? `${target.name}: MA SÓI 🐺` : `${target.name}: không phải Sói ✅`, kind: isWolf ? 'death' : 'day' } }, [uid]);
+          const isW = isWolf(target);
+          p.seerLog.push({ id: target.uid, name: target.name, isWolf: isW, day: this.day });
+          this.fx({ sfx: isW ? 'seer_wolf' : 'seer_good', say: isW ? `${target.name} là Ma Sói!` : `${target.name} không phải Ma Sói.`, banner: { text: isW ? `${target.name}: MA SÓI 🐺` : `${target.name}: không phải Sói ✅`, kind: isW ? 'death' : 'day' } }, [uid]);
+          this.finishSoon(5000); this.dirty(); return null;
+        }
+        case 'peek': {
+          if (this.step !== 'wolf' || p.role !== 'girl' || n.peeked) return null;
+          n.peeked = true;
+          const caught = Math.random() < 0.25, ws = this.aliveWith('wolf');
+          let seen = null;
+          if (ws.length && Math.random() < 0.6) seen = shuffle([...ws])[0];
+          p.peekLog.push({ day: this.day, name: seen ? seen.name : '' });
+          this.fx(seen ? { sfx: 'seer_wolf', say: `Trong bóng tối, bạn nhìn thấy ${seen.name} là Ma Sói!`, banner: { text: `Bạn thấy: ${seen.name} là SÓI 🐺`, kind: 'death' } } : { sfx: 'click', say: 'Bạn he hé mắt nhưng không nhìn rõ ai.', banner: { text: 'Bạn không nhìn rõ ai…', kind: 'night' } }, [uid]);
+          if (caught) {
+            n.girlCaught = uid;
+            this.fx({ sfx: 'heart', say: `Cô bé ${p.name} đã bị bầy sói phát hiện đang nhìn trộm!`, banner: { text: `Bắt được ${p.name} nhìn trộm! 👧`, kind: 'death' } }, ws.map((w) => w.uid));
+          }
+          this.dirty(); return null;
+        }
+        case 'assassin': {
+          if (this.step !== 'assassin' || p.role !== 'assassin' || n.assDone || !target || !target.alive || target.uid === uid) return null;
+          n.assKill = target.uid; n.assDone = true;
+          this.fx({ sfx: 'shield', banner: { text: `Bạn nhắm vào ${target.name} 🗡️`, kind: 'death' } }, [uid]);
+          this.finishSoon(1800); this.dirty(); return null;
+        }
+        case 'detective': {
+          if (this.step !== 'detective' || p.role !== 'detective' || n.detDone) return null;
+          const a = this.players[msg.a], b = this.players[msg.b];
+          if (!a || !b || a.uid === b.uid || !a.alive || !b.alive) return null;
+          n.detDone = true;
+          const same = ROLES[a.role].team === ROLES[b.role].team;
+          p.detLog.push({ day: this.day, a: a.name, b: b.name, same });
+          this.fx({ sfx: same ? 'seer_good' : 'seer_wolf', say: same ? `${a.name} và ${b.name} cùng phe.` : `${a.name} và ${b.name} khác phe.`, banner: { text: `${a.name} & ${b.name}: ${same ? 'CÙNG phe ✅' : 'KHÁC phe ❌'}`, kind: same ? 'day' : 'death' } }, [uid]);
           this.finishSoon(5000); this.dirty(); return null;
         }
         case 'witch_save':
@@ -637,7 +706,7 @@
       if (this.phase === 'hunter' && this.hunterId === s.uid) return 'all';
       if (!s.alive) return 'dead';
       switch (this.phase) {
-        case 'night': return this.step === 'wolf' && s.role === 'wolf' ? 'wolves' : 'none';
+        case 'night': return this.step === 'wolf' && isWolf(s) ? 'wolves' : 'none';
         case 'discuss': case 'vote': return 'all';
         case 'defense': return s.uid === this.speakerId ? 'all' : 'none';
         default: return 'none';
@@ -648,7 +717,7 @@
       const ch = this.speakChannel(s);
       if (ch === 'none') return false;
       if (ch === 'all') return true;
-      if (ch === 'wolves') return l.role === 'wolf' || !l.alive;
+      if (ch === 'wolves') return isWolf(l) || !l.alive;
       if (ch === 'dead') return !l.alive;
       return false;
     }
@@ -666,7 +735,7 @@
     seeRole(v, t) {
       const hunterShooting = this.phase === 'hunter' && this.hunterId === v.uid;
       return v.uid === t.uid || this.phase === 'over' || (!t.alive && this.settings.revealRoles) ||
-        (this.settings.deadSeeAll && !!t.role && !v.alive && !hunterShooting && this.phase !== 'lobby') || (v.role === 'wolf' && t.role === 'wolf');
+        (this.settings.deadSeeAll && !!t.role && !v.alive && !hunterShooting && this.phase !== 'lobby') || (isWolf(v) && isWolf(t));
     }
 
     pubView() {
@@ -699,7 +768,7 @@
       const act = this.actFor(me);
       const v = {
         uid: me.uid, role: me.role || '', alive: me.alive, lover: me.lover || '', loverName: me.lover && this.players[me.lover] ? this.players[me.lover].name : '',
-        seerLog: me.seerLog, roles, hear, speak: this.speakChannel(me), act, myVote: this.phase === 'vote' ? (this.votes[me.uid] || '') : '',
+        seerLog: me.seerLog, peekLog: me.peekLog || [], detLog: me.detLog || [], noVote: !!me.noVote, roles, hear, speak: this.speakChannel(me), act, myVote: this.phase === 'vote' ? (this.votes[me.uid] || '') : '',
         deadline: this.phase === 'night' && act && this.tinfo && this.tinfo.visible ? this.tinfo.at : 0,
       };
       return v;
@@ -711,12 +780,15 @@
       if (!p.alive) return null;
       if (this.phase === 'discuss') return { kind: 'discuss', accuse: p.accuse || '', ready: p.ready };
       if (this.phase === 'defense' && this.speakerId === p.uid) return { kind: 'defense' };
-      if (this.phase === 'vote') return { kind: 'vote', vote: this.votes[p.uid] || '' };
+      if (this.phase === 'vote') return p.noVote ? { kind: 'novote' } : { kind: 'vote', vote: this.votes[p.uid] || '' };
       if (this.phase !== 'night' || !n || !this.step) return null;
       const s = this.step;
       if (s === 'cupid' && p.role === 'cupid') return { kind: 'cupid', done: n.cupidDone };
       if (s === 'guard' && p.role === 'guard') return { kind: 'guard', selected: n.guardTarget || '', banned: n.prevGuard || '' };
-      if (s === 'wolf' && p.role === 'wolf') return { kind: 'wolf', votes: n.wolfVotes, mine: n.wolfVotes[p.uid] || '' };
+      if (s === 'wolf' && isWolf(p)) return { kind: 'wolf', votes: n.wolfVotes, mine: n.wolfVotes[p.uid] || '', rage: !!n.rage };
+      if (s === 'wolf' && p.role === 'girl') return { kind: 'girl', done: n.peeked, last: (p.peekLog[p.peekLog.length - 1] || {}).name || '' };
+      if (s === 'assassin' && p.role === 'assassin') return { kind: 'assassin', done: n.assDone, selected: n.assKill || '' };
+      if (s === 'detective' && p.role === 'detective') return { kind: 'detective', done: n.detDone };
       if (s === 'seer' && p.role === 'seer') return { kind: 'seer', done: n.seerDone };
       if (s === 'witch' && p.role === 'witch') return { kind: 'witch', victim: n.witchVictim || '', hasSave: this.witch.save, hasPoison: this.witch.poison, saved: n.saved, poisoned: n.poison || '' };
       return null;
@@ -733,7 +805,7 @@
       return JSON.stringify({
         players: this.players, order: this.order, settings: this.settings, phase: this.phase, day: this.day, step: this.step, night: this.night,
         witch: this.witch, lastGuard: this.lastGuard, candidates: this.candidates, defIdx: this.defIdx, speakerId: this.speakerId, hunterId: this.hunterId,
-        hunterShot: this.hunterShot, elderUsed: this.elderUsed, tannerWon: this.tannerWon, pendingHunter: this.pendingHunter, afterHunterCont: this.afterHunterCont, votes: this.votes, voteClosing: this.voteClosing,
+        hunterShot: this.hunterShot, elderUsed: this.elderUsed, cubDead: this.cubDead, tannerWon: this.tannerWon, pendingHunter: this.pendingHunter, afterHunterCont: this.afterHunterCont, votes: this.votes, voteClosing: this.voteClosing,
         tally: this.tally, hanged: this.hanged, winner: this.winner, roleList: this.roleList, log: this.log, logSeq: this.logSeq, tinfo: this.tinfo, autoAt: this.autoAt,
         gameId: this.gameId, public: this.public,
       });
@@ -745,7 +817,7 @@
       this.order = toArr(this.order);
       this.candidates = toArr(this.candidates);
       this.votes = this.votes || {}; this.roleList = this.roleList || {}; this.log = toArr(this.log);
-      for (const p of Object.values(this.players)) p.seerLog = toArr(p.seerLog);
+      for (const p of Object.values(this.players)) { p.seerLog = toArr(p.seerLog); p.peekLog = toArr(p.peekLog); p.detLog = toArr(p.detLog); }
       if (this.night) { this.night.steps = toArr(this.night.steps); this.night.wolfVotes = this.night.wolfVotes || {}; }
       const t = this.tinfo; this.tinfo = null;
       if (t) { const ms = Math.max(0, t.at - this.now()); this.tinfo = t; this.timer = setTimeout(() => this.fire(), ms); }
@@ -755,5 +827,5 @@
     destroy() { this.cancel(); clearTimeout(this.autoTimer); clearTimeout(this._d); }
   }
 
-  return { Game, ROLES, SPECIAL_ORDER, EV_KINDS, EMOTES, AVATARS, CODE_CHARS, wolfCount, toArr, rid, defaultSettings };
+  return { Game, isWolf, ROLES, SPECIAL_ORDER, EV_KINDS, EMOTES, AVATARS, CODE_CHARS, wolfCount, toArr, rid, defaultSettings };
 });
