@@ -1,0 +1,9 @@
+THAY ÂM THANH BẰNG FILE THẬT (tuỳ chọn)
+1) Tải file .mp3 / .ogg / .wav miễn phí bản quyền (ví dụ từ freesound.org, pixabay.com/sound-effects).
+2) Bỏ file vào thư mục này (public/sounds).
+3) Sửa manifest.json, ví dụ:
+   { "night": "night.mp3", "kill": "kill.mp3", "wolf_howl": "howl.mp3", "accuse": "accuse.mp3", "win_village": "win.mp3" }
+Tên (bên trái) là: start night dawn kill hang gun accuse discuss defense vote_start drumroll noexec
+   wake_wolf wake_seer wake_guard wake_witch wake_cupid sleep heart magic shield seer_good seer_wolf
+   win_village win_wolf win_lovers heartbeat tick click pop peace heartbreak hunter
+Không có trong manifest thì game dùng âm tự tổng hợp.

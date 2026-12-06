@@ -3,112 +3,130 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e1330">
+<meta name="theme-color" content="#0b1030">
+<meta name="description" content="Ma Sói Online – chơi cùng bạn bè, có voice chat, quản trò tự động">
 <title>Ma Sói Online</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script>
+  // Chỉ dùng khi kiểm thử trên máy (localhost): ?mock=1&speed=0.1
+  (function () { var q = new URLSearchParams(location.search);
+    if (location.hostname === 'localhost' && q.get('mock')) { window.MASOI_MOCK = true; window.MASOI_SPEED = +q.get('speed') || 1; window.MASOI_MIN = +q.get('min') || 4; window.MASOI_BOARDMIN = +q.get('bmin') || 6; window.MASOI_AUTOMIN = +q.get('auto') || 6; } })();
+</script>
+<script src="firebase-config.js"></script>
+<script src="engine.js"></script>
 </head>
 <body data-theme="night">
-<div id="fx-flash"></div>
+<canvas id="sky" aria-hidden="true"></canvas>
+<svg id="village" viewBox="0 0 800 160" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M0 160V120l30-8 20-30 20 30 25-4 10-24h26l8 24 30 6 20-34 22 34 36-6 12-26 24 26 40-2 16-40 30 40 40 4 14-20 28 20 44-8 12-34 24 34 36 8 18-30 20 30 36-2 20-24 24 24 30 2V160Z" fill="currentColor"/>
+  <path d="M0 160v-22l40-6 14-18 14 18 36 4 18-12 18 12 44 2 12-28 24 28 40-4 14-16 14 16 60 6 16-24 22 24 44-4 12-20 12 20 56-2 20-18 18 18 50 2 14-26 20 26 60-4 16-14 14 14 30 4V160Z" fill="currentColor" opacity=".7"/>
+</svg>
 
-<!-- ============ MÀN HÌNH VÀO PHÒNG ============ -->
+<!-- ================= TRANG CHỦ ================= -->
 <section id="home" class="screen">
   <div class="home-wrap">
-    <div class="home-card">
-      <div class="moon" aria-hidden="true"></div>
+    <div class="hero">
+      <div class="moon-hero" aria-hidden="true"><span>🐺</span></div>
       <h1>Ma Sói</h1>
-      <p class="sub">Đêm Trăng Máu · có voice chat · quản trò tự động · tối đa 18 người</p>
+      <p class="tag">Đêm Trăng Máu · Chơi cùng bạn bè · Có voice chat</p>
 
-      <label for="name">Tên của bạn</label>
-      <input id="name" maxlength="16" autocomplete="off" placeholder="Ví dụ: Sói Già">
+      <div id="setupWarn" class="card warn" hidden></div>
 
-      <div class="join-box">
-        <label for="code">Vào phòng của bạn bè bằng ID phòng</label>
-        <div class="join-row">
-          <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ID" style="text-transform:uppercase">
-          <button id="btnJoin" class="btn primary">Vào phòng</button>
+      <div class="card">
+        <label for="name">Tên của bạn</label>
+        <input id="name" maxlength="16" autocomplete="off" placeholder="Ví dụ: Sói Già">
+        <div class="join-box">
+          <label for="code">ID phòng (bạn bè gửi cho bạn)</label>
+          <div class="join-row">
+            <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="ID">
+            <button id="btnJoin" class="btn primary">Vào phòng</button>
+          </div>
+          <div id="roomPreview" class="preview" aria-live="polite"></div>
         </div>
-        <div id="roomPreview" class="preview" aria-live="polite"></div>
+        <div class="two">
+          <button id="btnCreate" class="btn">➕ Tạo phòng riêng</button>
+          <button id="btnQuick" class="btn">⚡ Chơi nhanh</button>
+        </div>
+        <p id="homeErr" class="err" role="alert"></p>
+        <p class="hint">Cho phép dùng micro để nói chuyện. Nên đeo tai nghe để không bị hú.</p>
       </div>
-
-      <div class="home-actions">
-        <button id="btnCreate" class="btn">➕ Tạo phòng riêng (nhận ID để gửi bạn bè)</button>
-        <button id="btnQuick" class="btn">⚡ Chơi nhanh – ghép phòng công khai</button>
-      </div>
-      <p id="homeErr" class="err" role="alert"></p>
-      <p class="hint">Cho phép dùng micro để nói chuyện. Nên dùng tai nghe để tránh hú loa.</p>
     </div>
 
-    <div class="home-side">
-      <div class="panel">
-        <h2>🏆 Bảng xếp hạng <span id="season" class="note"></span></h2>
+    <div class="side">
+      <div class="card">
+        <h2>🏆 Bảng xếp hạng <small id="season"></small></h2>
         <ol id="top" class="top"><li class="note">Chưa có dữ liệu</li></ol>
         <p class="note">Thắng +3 điểm (còn sống đến cuối +4), thua +1. Chỉ tính ván từ 6 người.</p>
       </div>
-      <details class="panel how">
-        <summary>📖 Cách chơi &amp; các vai trò</summary>
-        <ul>
-          <li>🐺 <b>Ma Sói</b>: đêm thì thầm và cắn một người. Thắng khi số Sói ≥ số người còn lại.</li>
-          <li>🔮 <b>Tiên tri</b>: mỗi đêm soi một người xem có phải Sói không.</li>
-          <li>🛡️ <b>Bảo vệ</b>: che chở một người (không chọn một người 2 đêm liền).</li>
-          <li>🧪 <b>Phù thủy</b>: 1 bình cứu, 1 bình độc, mỗi bình dùng một lần.</li>
-          <li>🏹 <b>Thợ săn</b>: khi chết được bắn hạ một người.</li>
-          <li>💘 <b>Cupid</b>: đêm đầu ghép đôi hai người, một người chết thì người kia chết theo.</li>
-          <li>🧑‍🌾 <b>Dân làng</b>: dùng lời nói và lá phiếu để tìm Sói.</li>
-        </ul>
-        <p class="note">Ban ngày: thảo luận bằng mic, bấm <b>Tố cáo</b> kẻ đáng ngờ → người bị tố cáo bào chữa → cả làng bỏ phiếu treo cổ. Ban đêm cả làng im lặng, chỉ Sói nghe nhau. Người chết nói chuyện với nhau ở cõi âm.</p>
-      </details>
+      <div class="card">
+        <h2>Các vai trò</h2>
+        <div class="roles-grid">
+          <div class="rg wolf"><b>🐺 Ma Sói</b><span>Đêm thì thầm &amp; cắn người. Thắng khi số Sói ≥ số người còn lại.</span></div>
+          <div class="rg"><b>🔮 Tiên tri</b><span>Mỗi đêm soi một người xem có phải Sói.</span></div>
+          <div class="rg"><b>🛡️ Bảo vệ</b><span>Che chở một người, không chọn một người 2 đêm liền.</span></div>
+          <div class="rg"><b>🧪 Phù thủy</b><span>1 bình cứu, 1 bình độc, mỗi bình dùng một lần.</span></div>
+          <div class="rg"><b>🏹 Thợ săn</b><span>Khi chết được bắn hạ một người đi cùng.</span></div>
+          <div class="rg"><b>💘 Cupid</b><span>Ghép đôi hai người, một người chết thì người kia chết theo.</span></div>
+          <div class="rg"><b>🧑‍🌾 Dân làng</b><span>Dùng lời nói và lá phiếu để tìm ra Sói.</span></div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
 
-<!-- ============ MÀN HÌNH GAME ============ -->
+<!-- ================= TRÒ CHƠI ================= -->
 <section id="game" class="screen" hidden>
-  <header id="topbar">
-    <div class="phase">
-      <span id="phaseName">Phòng chờ</span>
-      <small id="phaseSub"></small>
+  <header id="top-bar">
+    <button id="roomChip" class="chip" title="Chạm để chép ID phòng"></button>
+    <div class="phase"><b id="phaseName">Đang vào phòng…</b><small id="phaseSub"></small></div>
+    <div id="timer" class="timer" hidden>
+      <svg viewBox="0 0 44 44"><circle class="bg" cx="22" cy="22" r="19"/><circle class="fg" id="ring" cx="22" cy="22" r="19"/></svg>
+      <span id="timerNum">0</span>
     </div>
-    <button id="roomChip" class="chip" title="Chạm để chép ID phòng" hidden></button>
-    <div id="timer" class="timer" hidden>0</div>
-    <button id="roleChip" class="chip" hidden></button>
+    <button id="roleChip" class="chip role" hidden></button>
   </header>
 
   <div id="voiceLine" class="voice-line"></div>
-  <div id="prompt" class="prompt" hidden></div>
 
-  <div id="lobbyPanel" class="panel" hidden></div>
-  <main id="players" class="players"></main>
-  <div id="overPanel" class="panel" hidden></div>
+  <div id="scroll">
+    <div id="prompt" class="prompt" hidden></div>
+    <div id="lobby" class="card lobby" hidden></div>
+    <main id="players" class="players"></main>
+    <div id="over" class="card over" hidden></div>
+  </div>
+
+  <section id="feed">
+    <div id="banner" class="banner" hidden></div>
+    <div id="msgs" class="msgs" aria-live="polite"></div>
+    <form id="chatForm" class="chat-form" autocomplete="off">
+      <input id="chatIn" maxlength="200" placeholder="Nhắn cho cả làng…">
+      <button class="send" aria-label="Gửi">➤</button>
+    </form>
+  </section>
 
   <div id="actionBar" class="action-bar" hidden></div>
 
   <nav id="dock" class="dock">
-    <button id="btnMic" class="dock-btn" aria-label="Micro"><span class="ico">🎙️</span><span class="lbl">Mic</span></button>
-    <button id="btnChat" class="dock-btn" aria-label="Chat"><span class="ico">💬</span><span class="lbl">Chat</span><i id="chatDot" class="dot" hidden></i></button>
-    <button id="btnLog" class="dock-btn" aria-label="Nhật ký"><span class="ico">📜</span><span class="lbl">Nhật ký</span></button>
-    <button id="btnSet" class="dock-btn" aria-label="Cài đặt"><span class="ico">⚙️</span><span class="lbl">Âm thanh</span></button>
+    <button id="btnRole" class="dock-btn"><span class="ico">🎭</span><span class="lbl">Vai trò</span></button>
+    <button id="btnMic" class="dock-btn mic"><span class="ico">🎙️</span><span class="lbl">Mic</span></button>
+    <button id="btnSound" class="dock-btn"><span class="ico">🔊</span><span class="lbl">Âm thanh</span></button>
+    <button id="btnMenu" class="dock-btn"><span class="ico">☰</span><span class="lbl">Menu</span></button>
   </nav>
 </section>
 
-<div id="banner" class="banner" hidden></div>
-
-<!-- ============ SHEET ============ -->
+<div id="vignette" aria-hidden="true"></div>
 <div id="sheet" class="sheet" hidden>
   <div class="sheet-back" data-close></div>
-  <div class="sheet-body">
-    <div class="sheet-head"><b id="sheetTitle"></b><button class="x" data-close aria-label="Đóng">✕</button></div>
-    <div id="sheetContent"></div>
-  </div>
+  <div class="sheet-body"><div class="sheet-head"><b id="sheetTitle"></b><button class="x" data-close aria-label="Đóng">✕</button></div><div id="sheetContent"></div></div>
 </div>
-
-<div id="roleReveal" class="reveal" hidden></div>
+<div id="reveal" class="reveal" hidden></div>
 <div id="toast" class="toast" hidden></div>
 
+<script type="module" src="app.js"></script>
 <script src="audio.js"></script>
 <script src="voice.js"></script>
-<script src="app.js"></script>
 </body>
 </html>

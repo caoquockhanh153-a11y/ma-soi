@@ -1,12 +1,8 @@
 {
-  "name": "ma-soi-online",
-  "version": "1.0.0",
-  "description": "Ma Sói online có voice chat cho 18 người - quản trò tự động, âm thanh kịch tính",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js",
-    "test": "node test/sim.js"
-  },
+  "name": "ma-soi-firebase",
+  "version": "2.0.0",
+  "description": "Ma Sói Online – Firebase, voice chat, quản trò tự động",
+  "scripts": { "start": "node server.js", "test": "node test/engine.test.js" },
   "engines": { "node": ">=18" },
   "license": "MIT"
 }

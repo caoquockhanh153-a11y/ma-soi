@@ -4,7 +4,10 @@
  * Sfx.play('kill') / Sfx.ambience('night') / Say.speak('Trời tối rồi')
  */
 const Sfx = (() => {
-  let ctx = null, master, dry, wet, noiseBuf, amb = null, volume = 0.85, muted = false;
+  let ctx = null, master, dry, wet, noiseBuf, amb = null, volume = 1, muted = false;
+  let LITE = localStorage.getItem('masoi-lite') ? localStorage.getItem('masoi-lite') === '1' : (navigator.hardwareConcurrency || 4) <= 4; // máy yếu: bỏ hồi âm
+  const LOUD = 2.0;               // hệ số nhân độ to cho mọi hiệu ứng
+  const samples = {};             // file âm thanh thật (nếu bạn bỏ vào /sounds)
 
   function init() {
     if (ctx) return ctx;
@@ -14,18 +17,21 @@ const Sfx = (() => {
     master = ctx.createGain();
     master.gain.value = volume;
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14; comp.ratio.value = 6;
-    master.connect(comp); comp.connect(ctx.destination);
+    comp.threshold.value = -24; comp.knee.value = 10; comp.ratio.value = 14; comp.attack.value = 0.002; comp.release.value = 0.22;
+    const makeup = ctx.createGain(); makeup.gain.value = 2.6; // khuếch đại bù => nghe rõ cả khi không đeo tai nghe
+    const shaper = ctx.createWaveShaper();
+    const curve = new Float32Array(2048);
+    for (let i = 0; i < curve.length; i++) { const x = (i / (curve.length - 1)) * 2 - 1; curve[i] = Math.tanh(x * 1.5) / Math.tanh(1.5); }
+    shaper.curve = curve;
+    master.connect(comp); comp.connect(makeup); makeup.connect(shaper); shaper.connect(ctx.destination);
     dry = ctx.createGain(); dry.connect(master);
     // hồi âm (reverb) cho cảm giác hang động / làng hoang
     const conv = ctx.createConvolver();
-    const len = ctx.sampleRate * 2.6, imp = ctx.createBuffer(2, len, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) {
-      const d = imp.getChannelData(c);
-      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
-    }
+    const len = Math.floor(ctx.sampleRate * 1.1), imp = ctx.createBuffer(1, len, ctx.sampleRate); // hồi âm ngắn + mono => nhẹ CPU
+    const d0 = imp.getChannelData(0);
+    for (let i = 0; i < len; i++) d0[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.4);
     conv.buffer = imp;
-    wet = ctx.createGain(); wet.gain.value = 0.45;
+    wet = ctx.createGain(); wet.gain.value = 0.55;
     wet.connect(conv); conv.connect(master);
     // nhiễu trắng dùng chung
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -38,7 +44,7 @@ const Sfx = (() => {
 
   /** Một nốt: o = {type,f,f2,t,dur,vol,a,filter,fq,rev,vib,vibd,detune} */
   function tone(o) {
-    const t0 = now() + (o.t || 0), dur = o.dur || 0.3, vol = o.vol ?? 0.25, a = o.a ?? 0.01;
+    const t0 = now() + (o.t || 0), dur = o.dur || 0.3, vol = (o.vol ?? 0.25) * LOUD, a = o.a ?? 0.01;
     const osc = ctx.createOscillator(), g = ctx.createGain();
     osc.type = o.type || 'sine';
     osc.frequency.setValueAtTime(o.f, t0);
@@ -55,7 +61,7 @@ const Sfx = (() => {
     }
     node.connect(g);
     g.connect(dry);
-    if (o.rev) { const s = ctx.createGain(); s.gain.value = o.rev; g.connect(s); s.connect(wet); }
+    if (o.rev && !LITE) { const s = ctx.createGain(); s.gain.value = o.rev; g.connect(s); s.connect(wet); }
     if (o.vib) {
       const l = ctx.createOscillator(), lg = ctx.createGain();
       l.frequency.value = o.vib; lg.gain.value = o.vibd || 10;
@@ -67,7 +73,7 @@ const Sfx = (() => {
 
   /** Nhiễu lọc: o = {t,dur,vol,type,f,f2,q,a,rev} */
   function noise(o) {
-    const t0 = now() + (o.t || 0), dur = o.dur || 0.2, vol = o.vol ?? 0.3, a = o.a ?? 0.005;
+    const t0 = now() + (o.t || 0), dur = o.dur || 0.2, vol = (o.vol ?? 0.3) * LOUD, a = o.a ?? 0.005;
     const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
     const f = ctx.createBiquadFilter(); f.type = o.type || 'lowpass';
     f.frequency.setValueAtTime(o.f || 1000, t0);
@@ -78,7 +84,7 @@ const Sfx = (() => {
     g.gain.exponentialRampToValueAtTime(vol, t0 + a);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     s.connect(f); f.connect(g); g.connect(dry);
-    if (o.rev) { const r = ctx.createGain(); r.gain.value = o.rev; g.connect(r); r.connect(wet); }
+    if (o.rev && !LITE) { const r = ctx.createGain(); r.gain.value = o.rev; g.connect(r); r.connect(wet); }
     s.start(t0, Math.random()); s.stop(t0 + dur + 0.1);
   }
 
@@ -86,11 +92,13 @@ const Sfx = (() => {
 
   /* ---------------- Thư viện âm thanh ---------------- */
   const lib = {
-    click() { tone({ type: 'triangle', f: 700, f2: 500, dur: 0.07, vol: 0.12 }); },
-    tick() { tone({ type: 'square', f: 1200, dur: 0.05, vol: 0.08, filter: 'lowpass', fq: 2500 }); },
+    click() { tone({ type: 'triangle', f: 700, f2: 500, dur: 0.08, vol: 0.2 }); },
+    pop() { tone({ type: 'sine', f: 520, f2: 880, dur: 0.1, vol: 0.18 }); },
+    tick() { tone({ type: 'square', f: 1200, dur: 0.07, vol: 0.18, filter: 'lowpass', fq: 2500 }); },
 
     // Sói hú: sawtooth lọc + rung giọng, bay từ thấp lên cao rồi hạ dần
     wolf_howl(t = 0, pitch = 1, vol = 0.22) {
+      vol *= LOUD;
       const t0 = now() + t, dur = 3.4;
       const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
       const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(700, t0);
@@ -112,7 +120,7 @@ const Sfx = (() => {
       g.gain.setValueAtTime(vol, t0 + 2.0);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       o.connect(f); o2.connect(f); f.connect(g); g.connect(dry);
-      const r = ctx.createGain(); r.gain.value = 0.9; g.connect(r); r.connect(wet);
+      if (!LITE) { const r = ctx.createGain(); r.gain.value = 0.9; g.connect(r); r.connect(wet); }
       for (const n of [o, o2, lfo]) { n.start(t0); n.stop(t0 + dur + 0.1); }
     },
 
@@ -185,7 +193,7 @@ const Sfx = (() => {
       tone({ type: 'sawtooth', f: 207.7, t: 1.2, dur: 2.4, vol: 0.12, filter: 'lowpass', fq: 500, rev: 0.8 });
     },
 
-    heartbeat(n = 2) { for (let i = 0; i < n; i++) { thump(i * 0.85, 0.35); thump(i * 0.85 + 0.23, 0.22); } },
+    heartbeat(n = 2) { for (let i = 0; i < n; i++) { thump(i * 0.85, 0.6); thump(i * 0.85 + 0.23, 0.4); } },
 
     // THẢO LUẬN
     discuss() {
@@ -241,53 +249,85 @@ const Sfx = (() => {
     },
   };
 
-  /* ---------------- Âm nền (ambience) ---------------- */
+  /* ---------------- Âm nền (ambience) – có giai điệu & nhịp ---------------- */
+  const bell = (f, t = 0, vol = 0.07) => { tone({ type: 'sine', f, t, dur: 2.4, vol, a: 0.005, rev: 0.9 }); tone({ type: 'triangle', f: f * 2, t, dur: 1.6, vol: vol * 0.4, a: 0.005, rev: 0.9 }); };
+  const tom = (f = 80, vol = 0.5, t = 0) => { tone({ type: 'sine', f: f * 1.6, f2: f, t, dur: 0.38, vol, a: 0.002, rev: 0.4 }); noise({ type: 'lowpass', f: 600, dur: 0.1, vol: vol * 0.3, t }); };
+
   function ambience(kind) {
     if (!ctx) return;
     if (amb && amb.kind === kind) return;
-    if (amb) { const old = amb; old.gain.gain.cancelScheduledValues(now()); old.gain.gain.setTargetAtTime(0.0001, now(), 0.6); setTimeout(() => old.stop(), 2500); amb = null; }
+    if (amb) { const old = amb; old.gain.gain.cancelScheduledValues(now()); old.gain.gain.setTargetAtTime(0.0001, now(), 0.5); setTimeout(() => old.stop(), 2200); amb = null; }
     if (kind === 'off') return;
     const g = ctx.createGain();
     g.gain.value = 0.0001;
-    g.gain.setTargetAtTime(1, now(), 1.2);
+    g.gain.setTargetAtTime(1, now(), 1.0);
     g.connect(dry);
-    const nodes = [];
+    const nodes = [], timers = [];
     const mk = (type, f, vol, filt, fq) => {
-      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; o.frequency.value = f; og.gain.value = vol;
+      const o = ctx.createOscillator(), og = ctx.createGain(); o.type = type; o.frequency.value = f; og.gain.value = vol * LOUD;
       let n = o;
       if (filt) { const bf = ctx.createBiquadFilter(); bf.type = filt; bf.frequency.value = fq; o.connect(bf); n = bf; }
       n.connect(og); og.connect(g); o.start(); nodes.push(o); return { o, og };
     };
-    const lfo = (target, rate, depth) => { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = rate; lg.gain.value = depth; l.connect(lg); lg.connect(target); l.start(); nodes.push(l); };
-    let timers = [];
+    const lfo = (target, rate, depth) => { const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = rate; lg.gain.value = depth * LOUD; l.connect(lg); lg.connect(target); l.start(); nodes.push(l); };
+    const every = (fn, ms) => timers.push(setInterval(() => { try { fn(); } catch (e) { /* */ } }, ms));
+    let step = 0;
     if (kind === 'night') {
-      mk('sine', 55, 0.09); const d = mk('sawtooth', 82.4, 0.03, 'lowpass', 160); lfo(d.og.gain, 0.12, 0.02);
-      // dế kêu: nhiễu băng hẹp cắt xung
+      mk('sine', 55, 0.07); const d = mk('sawtooth', 82.4, 0.025, 'lowpass', 170); lfo(d.og.gain, 0.12, 0.015);
       const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 4800; bp.Q.value = 14;
-      const cg = ctx.createGain(); cg.gain.value = 0.0; const cl = ctx.createOscillator(), cd = ctx.createGain();
-      cl.type = 'square'; cl.frequency.value = 11; cd.gain.value = 0.03; cl.connect(cd); cd.connect(cg.gain);
+      const cg = ctx.createGain(); cg.gain.value = 0; const cl = ctx.createOscillator(), cd = ctx.createGain();
+      cl.type = 'square'; cl.frequency.value = 11; cd.gain.value = 0.03 * LOUD; cl.connect(cd); cd.connect(cg.gain);
       s.connect(bp); bp.connect(cg); cg.connect(g); s.start(); cl.start(); nodes.push(s, cl);
-      timers.push(setInterval(() => { if (Math.random() < 0.35) lib.wolf_howl(0, 0.9 + Math.random() * 0.4, 0.08); else if (Math.random() < 0.4) lib.owl(); }, 14000));
+      const mel = [220, 261.6, 329.6, 392, 329.6, 261.6, 196, 246.9];  // giai điệu chuông thưa, thung lũng bí ẩn
+      every(() => { bell(mel[step++ % mel.length], 0, 0.06); }, 3400);
+      every(() => { if (Math.random() < 0.3) lib.wolf_howl(0, 0.9 + Math.random() * 0.4, 0.1); else if (Math.random() < 0.35) lib.owl(); }, 15000);
     } else if (kind === 'tense') {
-      const a = mk('sawtooth', 73.4, 0.05, 'lowpass', 300), b = mk('sawtooth', 77.8, 0.04, 'lowpass', 300); // lệch nửa cung → căng thẳng
-      lfo(a.og.gain, 0.3, 0.03); lfo(b.og.gain, 0.23, 0.03);
-      timers.push(setInterval(() => lib.heartbeat(1), 1900));
+      const a = mk('sawtooth', 73.4, 0.04, 'lowpass', 300), b = mk('sawtooth', 77.8, 0.035, 'lowpass', 300);
+      lfo(a.og.gain, 0.3, 0.02); lfo(b.og.gain, 0.23, 0.02);
+      every(() => lib.heartbeat(1), 1700);
+      every(() => tone({ type: 'square', f: 1800, dur: 0.03, vol: 0.05, filter: 'highpass', fq: 1500 }), 1000); // tích tắc đồng hồ
+      const mel = [146.8, 138.6, 146.8, 164.8, 155.6, 146.8];
+      every(() => bell(mel[step++ % mel.length], 0, 0.04), 2600);
     } else if (kind === 'day') {
-      mk('triangle', 130.8, 0.04); mk('triangle', 196, 0.03); mk('triangle', 164.8, 0.03);
-      timers.push(setInterval(() => { const b = 2400 + Math.random() * 1600; tone({ type: 'sine', f: b, f2: b * 1.3, dur: 0.1, vol: 0.04, rev: 0.4 }); }, 2300));
+      mk('triangle', 130.8, 0.035); mk('triangle', 196, 0.025); mk('triangle', 164.8, 0.025);
+      every(() => { const b = 2400 + Math.random() * 1600; tone({ type: 'sine', f: b, f2: b * 1.3, dur: 0.1, vol: 0.05, rev: 0.4 }); }, 2100);
+      const mel = [392, 440, 523.3, 440, 392, 329.6];
+      every(() => bell(mel[step++ % mel.length], 0, 0.05), 2800);
     } else if (kind === 'vote') {
-      const a = mk('sawtooth', 65.4, 0.07, 'lowpass', 250); lfo(a.og.gain, 0.6, 0.04);
-      timers.push(setInterval(() => lib.heartbeat(1), 1100));
+      const a = mk('sawtooth', 65.4, 0.055, 'lowpass', 250); lfo(a.og.gain, 0.6, 0.03);
+      // nhịp trống trận: dum . dum-dum . càng lúc càng gấp
+      const pat = [1, 0, 0.6, 0.6, 1, 0, 0.6, 0.9];
+      every(() => { const v = pat[step++ % pat.length]; if (v) tom(v === 1 ? 70 : 90, 0.35 * v); }, 420);
+      every(() => lib.heartbeat(1), 1200);
     }
     amb = { kind, gain: g, stop() { nodes.forEach((n) => { try { n.stop(); } catch (e) { /* */ } }); timers.forEach(clearInterval); try { g.disconnect(); } catch (e) { /* */ } } };
   }
 
+  /* ---------------- Nạp file âm thanh thật (tuỳ chọn) ---------------- */
+  async function loadSamples() {
+    try {
+      const list = await (await fetch('sounds/manifest.json', { cache: 'no-store' })).json();
+      for (const [name, file] of Object.entries(list)) {
+        try { const buf = await (await fetch('sounds/' + file)).arrayBuffer(); samples[name] = await ctx.decodeAudioData(buf); } catch (e) { /* bỏ qua file lỗi */ }
+      }
+    } catch (e) { /* không có manifest => dùng âm tổng hợp */ }
+  }
+  function playSample(name, gain = 1.6) {
+    const b = samples[name]; if (!b) return false;
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = b; g.gain.value = gain; s.connect(g); g.connect(dry);
+    s.start();
+    return true;
+  }
+
   return {
-    init, resume,
-    play(name, ...a) { try { if (muted || !ctx) return; resume(); if (lib[name]) lib[name](...a); } catch (e) { console.warn('sfx', name, e); } },
+    init() { const c = init(); if (c && !Sfx._loaded) { Sfx._loaded = true; loadSamples(); } return c; }, resume,
+    play(name, ...a) { try { if (muted || !ctx) return; resume(); if (playSample(name)) return; if (lib[name]) lib[name](...a); } catch (e) { console.warn('sfx', name, e); } },
     ambience(k) { try { if (muted) k = 'off'; ambience(k); } catch (e) { console.warn('amb', e); } },
-    setVolume(v) { volume = v; if (master) master.gain.value = v; },
+    setVolume(v) { volume = v; if (master) master.gain.value = v; },  // 0..1.5
+    setLite(v) { LITE = !!v; localStorage.setItem('masoi-lite', v ? '1' : '0'); },
+    get lite() { return LITE; },
     setMuted(m) { muted = m; if (m) ambience('off'); },
     get ready() { return !!ctx; },
   };
@@ -308,7 +348,7 @@ const Say = (() => {
     const text = queue.shift();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'vi-VN'; if (voice) u.voice = voice;
-    u.rate = 0.95; u.pitch = 0.75; u.volume = vol;
+    u.rate = 1.0; u.pitch = 0.8; u.volume = 1;
     busy = true;
     const done = () => { busy = false; next(); };
     u.onend = done; u.onerror = done;

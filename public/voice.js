@@ -42,7 +42,7 @@ const Voice = (() => {
   }
 
   async function start(cfg) {
-    iceServers = cfg.iceServers || [];
+    iceServers = cfg.iceServers && cfg.iceServers.length ? cfg.iceServers : [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
     myId = cfg.myId;
     sendSignal = cfg.signal;
     if (stream) return true;
@@ -112,11 +112,14 @@ const Voice = (() => {
     const e = peers.get(id) || makePeer(id);
     try {
       const o = await e.pc.createOffer();
+      o.sdp = dtx(o.sdp);
       await e.pc.setLocalDescription(o);
       sendSignal(id, { sdp: e.pc.localDescription });
       limitBitrate(e.pc);
     } catch (err) { console.warn('offer', err); }
   }
+
+  function dtx(sdp) { return sdp.replace(/a=fmtp:(\d+) (.*minptime=10[^\r\n]*)/g, (m, pt, rest) => (/usedtx/.test(rest) ? m : `a=fmtp:${pt} ${rest};usedtx=1;cbr=0`)); }
 
   function limitBitrate(pc) {
     try {
@@ -124,7 +127,7 @@ const Voice = (() => {
         if (!s.track) return;
         const p = s.getParameters();
         if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-        p.encodings[0].maxBitrate = 28000;
+        p.encodings[0].maxBitrate = 24000;
         s.setParameters(p).catch(() => {});
       });
     } catch (e) { /* trình duyệt không hỗ trợ */ }
@@ -132,8 +135,9 @@ const Voice = (() => {
 
   function peerUp(id) {
     if (id === myId || !window.RTCPeerConnection) return;
-    makePeer(id);
-    if (myId < id) offer(id); // người có id nhỏ hơn là bên gọi → tránh va chạm
+    if (myId < id) { makePeer(id); offer(id); return; }       // id nhỏ hơn là bên gọi → tránh va chạm
+    const ex = peers.get(id);                                   // bên nghe: giữ kết nối nếu đã có (offer có thể đến trước)
+    if (!ex || ex.pc.signalingState === 'closed' || ex.pc.connectionState === 'failed') makePeer(id);
   }
 
   function ensurePeer(id) {
@@ -164,6 +168,7 @@ const Voice = (() => {
           for (const c of e.pending) await e.pc.addIceCandidate(c).catch(() => {});
           e.pending = [];
           const ans = await e.pc.createAnswer();
+          ans.sdp = dtx(ans.sdp);
           await e.pc.setLocalDescription(ans);
           sendSignal(from, { sdp: e.pc.localDescription });
           limitBitrate(e.pc);

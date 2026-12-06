@@ -1,122 +1,146 @@
-# Ma Sói Online – hướng dẫn từ A đến Z
+# Ma Sói Online (bản Firebase) – hướng dẫn từ A đến Z
 
-Game Ma Sói chạy trên web, tối đa **18 người**, có **voice chat (mic)**, **quản trò tự động**, âm thanh kịch tính
-(sói hú, tiếng giết, tố cáo, bỏ phiếu, treo cổ, nhịp tim…) và **bảng xếp hạng theo tháng**.
-Không cần cài thư viện nào (`npm install` không cần), chỉ cần Node.js 18 trở lên.
+Game chạy trên web, tối đa **18 người**, có **voice chat**, **quản trò tự động** (giọng đọc tiếng Việt),
+âm thanh to và kịch tính, **khung chat nằm ngay dưới bảng người chơi**, bảng xếp hạng tháng.
+Dữ liệu chạy trên **Firebase** (Google) – gói miễn phí **Spark** là đủ, không cần thẻ ngân hàng.
+
+> Cách hoạt động: trình duyệt của **chủ phòng** làm "quản trò" (chạy luật chơi) và ghi trạng thái lên Firebase.
+> Mọi người khác chỉ đọc trạng thái và gửi hành động. Chủ phòng thoát giữa chừng thì người khác **tự lên làm chủ phòng** và ván chơi tiếp tục.
 
 ---
-## 1. Chạy thử trên máy bạn (2 phút)
+## PHẦN 1 – Tạo dự án Firebase (làm trên console.firebase.google.com)
 
-1. Cài Node.js từ https://nodejs.org (bản LTS).
-2. Giải nén thư mục, mở Terminal/CMD trong thư mục `masoi`.
-3. Gõ: `node server.js`
-4. Mở http://localhost:3000 bằng nhiều tab để thử.
+### Bước 1. Tạo project
+1. Vào **https://console.firebase.google.com**, đăng nhập Gmail.
+2. Bấm **Create a project** (Tạo dự án) → đặt tên `ma-soi` → **Continue**.
+3. Tắt **Google Analytics** (không cần) → **Create project** → chờ xong bấm **Continue**.
 
-> Micro chỉ hoạt động trên **HTTPS** hoặc **localhost**. Muốn bạn bè vào chơi thì phải đưa lên mạng (mục 2).
+### Bước 2. Bật đăng nhập ẩn danh (Anonymous)
+1. Menu trái: **Build → Authentication** → bấm **Get started**.
+2. Tab **Sign-in method** → chọn **Anonymous** → gạt **Enable** → **Save**.
 
-Kiểm tra game bằng bot (18 bot tự chơi): `node test/sim.js`
+### Bước 3. Tạo Realtime Database
+1. Menu trái: **Build → Realtime Database** → **Create Database**.
+2. Chọn vị trí **Singapore (asia-southeast1)** (gần Việt Nam nhất) → **Next**.
+3. Chọn **Start in locked mode** → **Enable**.
+4. Sang tab **Rules**: xoá hết nội dung cũ, **dán toàn bộ nội dung file `database.rules.json`** trong thư mục này → bấm **Publish**.
 
-## 2. Đưa lên mạng để 18 người cùng chơi
+### Bước 4. Lấy cấu hình (firebaseConfig)
+1. Bấm biểu tượng **bánh răng ⚙️ → Project settings**.
+2. Kéo xuống mục **Your apps** → bấm biểu tượng **`</>`** (Web).
+3. Đặt tên app `ma-soi` (không cần tick Hosting) → **Register app**.
+4. Màn hình hiện đoạn `const firebaseConfig = { apiKey: "...", authDomain: "...", databaseURL: "...", ... }`. **Giữ nguyên trang này.**
+   - Nếu **không thấy `databaseURL`**: bạn chưa làm Bước 3, hãy tạo Realtime Database rồi tải lại trang. Dạng đúng: `https://ma-soi-xxxx-default-rtdb.asia-southeast1.firebasedatabase.app`.
 
-### Cách A – Render.com (miễn phí, khuyên dùng)
-1. Tạo tài khoản GitHub, tạo repo mới, tải toàn bộ thư mục này lên.
-2. Vào https://render.com → New → **Web Service** → chọn repo.
-3. Runtime: **Node**, Build Command: để trống (hoặc `echo ok`), Start Command: `node server.js`, Plan: Free.
-   (Hoặc dùng file `render.yaml` có sẵn: New → Blueprint.)
-4. Bấm Deploy. Render cho bạn địa chỉ dạng `https://ma-soi-xxxx.onrender.com` (đã có HTTPS, mic dùng được).
-5. Gửi link cho bạn bè.
+### Bước 5. Dán cấu hình vào game
+Mở file **`public/firebase-config.js`** (Notepad cũng được), thay các chỗ `DÁN_...` bằng giá trị tương ứng:
 
-Lưu ý gói miễn phí: server "ngủ" sau ~15 phút không ai vào, lần mở đầu chờ ~1 phút. Ván đang chơi không bị ngắt.
-
-### Cách B – Chạy ở nhà + đường hầm (không cần thuê server)
-1. Chạy `node server.js`.
-2. Cài cloudflared (https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) rồi chạy:
-   `cloudflared tunnel --url http://localhost:3000`
-3. Nó in ra link `https://xxxx.trycloudflare.com` có HTTPS, gửi cho bạn bè. Tắt máy là game tắt.
-
-### Cách C – Railway / Fly.io / VPS
-Dự án có sẵn `Dockerfile`. Với VPS: `node server.js` sau Nginx hoặc Caddy (Caddy tự cấp HTTPS).
-**Quan trọng với Nginx:** tắt buffering cho đường dẫn `/api/events` (`proxy_buffering off;`), nếu không trạng thái game bị trễ.
-
-## 3. Cách chơi (gửi cho bạn bè)
-
-- **Vào bằng ID phòng**: người tạo phòng bấm *Tạo phòng riêng* → màn hình hiện **ID 4 ký tự** (ví dụ `K7QM`) và nút *Chép ID*.
-  Bạn bè mở web, nhập tên, gõ ID đó vào ô *Vào phòng bằng ID* → web báo "Tìm thấy phòng … x/18 người" → bấm *Vào phòng*. Có thể gửi luôn link `…/?room=K7QM`.
-- **Chơi nhanh**: ghép vào phòng công khai bất kỳ còn chỗ. Đủ 6 người tự đếm ngược 30 giây rồi bắt đầu, đủ 18 người bắt đầu ngay, hết ván tự về sảnh.
-- Chủ phòng chỉnh luật (thời gian thảo luận, bào chữa, bỏ phiếu; bật/tắt từng vai) rồi bấm **Bắt đầu**. Tối thiểu 4 người (để thử), nên chơi từ 8 người.
-- Cho phép dùng micro khi trình duyệt hỏi. **Nên đeo tai nghe.**
-
-### Chia vai tự động
-Số Sói: ≤6 người → 1, 7–11 → 2, 12–17 → 3, 18 → 4. Vai đặc biệt: Tiên tri, Bảo vệ, Phù thủy, Thợ săn, Cupid (bật/tắt được), còn lại là Dân.
-Ví dụ 18 người: 4 Sói, 1 Tiên tri, 1 Bảo vệ, 1 Phù thủy, 1 Thợ săn, 1 Cupid, 9 Dân.
-
-### Một ngày trong game
-1. **Đêm**: quản trò (giọng đọc tiếng Việt) lần lượt gọi Cupid (đêm 1) → Bảo vệ → Sói → Tiên tri → Phù thủy. Vai đã chết vẫn được "gọi" giả để không ai biết ai còn sống.
-2. **Sáng**: nghe tiếng gà gáy, thông báo ai chết (kèm tiếng hét, rung màn hình, nháy đỏ). Thợ săn chết sẽ được bắn một người.
-3. **Thảo luận**: mọi người sống nói bằng mic. Chạm vào người nghi ngờ rồi bấm **Tố cáo** → "DUN DUN!" và tờ truy nã dán lên người đó. Đa số bấm "Bỏ phiếu ngay" thì qua bước sau sớm.
-4. **Bào chữa**: những người bị tố cáo nhiều nhất (tối đa 3–5) lần lượt được nói, những người khác bị tắt mic.
-5. **Bỏ phiếu**: chạm vào người muốn treo cổ (hoặc *Bỏ qua*). Trống dồn, lộ kết quả, treo cổ. Hòa phiếu hoặc bỏ qua nhiều hơn → không ai chết.
-6. Quay lại đêm cho đến khi một phe thắng (Dân: hết Sói; Sói: số Sói ≥ số người còn lại; Đôi Cupid khác phe sống sót cuối cùng cũng thắng).
-
-### Ai nghe được ai (server quyết định, không thể gian lận bằng giao diện)
-| Giai đoạn | Người sống nói | Người chết |
-|---|---|---|
-| Sảnh / kết thúc | Mọi người nghe nhau | – |
-| Đêm | Chỉ Sói nghe nhau (trong lượt Sói) | Nghe được Sói, nói với nhau |
-| Thảo luận / bỏ phiếu | Tất cả người sống | Chỉ nói với người chết |
-| Bào chữa | Chỉ người đang bào chữa | – |
-
-Chat chữ 💬 theo cùng luật với voice (ai không có mic vẫn chơi được).
-
-## 4. Chất lượng mic (đọc nếu có người không nghe được nhau)
-
-Voice dùng WebRTC nối thẳng giữa người chơi (mỗi người nối với 17 người khác, mỗi luồng ~28 kbps, tổng ≈ 500 kbps lên).
-Hầu hết mạng nhà (wifi) chạy tốt. **4G, mạng công ty, trường học** có thể không nối được nếu thiếu máy chủ TURN. Cách khắc phục:
-
-1. Đăng ký TURN miễn phí (ví dụ https://www.metered.ca/tools/openrelay/ hoặc Cloudflare Calls) để lấy `urls`, `username`, `credential`.
-2. Đặt biến môi trường `ICE_SERVERS` (trên Render: Environment → Add) giá trị JSON, ví dụ:
+```js
+window.FIREBASE_CONFIG = {
+  apiKey: 'AIza....',
+  authDomain: 'ma-soi-xxxx.firebaseapp.com',
+  databaseURL: 'https://ma-soi-xxxx-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'ma-soi-xxxx',
+  storageBucket: '',
+  messagingSenderId: '',
+  appId: '1:123456:web:abcdef',
+};
 ```
-[{"urls":"stun:stun.l.google.com:19302"},{"urls":"turn:TÊN-MÁY-CHỦ:443","username":"USER","credential":"PASS"}]
+Lưu file lại. (Khoá `apiKey` của Firebase không phải bí mật; bảo mật nằm ở **Rules** bạn đã dán ở Bước 3.)
+
+---
+## PHẦN 2 – Đưa web lên mạng (chọn 1 trong 2 cách)
+
+### Cách A – Dùng GitHub + Render (bạn đã làm được rồi, dễ nhất)
+Bạn đang có kho `ma-soi` trên GitHub và dịch vụ trên Render. Chỉ cần **thay file**:
+1. Giải nén zip này. Vào kho GitHub `ma-soi` → **Add file → Upload files**.
+2. Kéo thả **toàn bộ file và thư mục bên trong** thư mục vừa giải nén (`public`, `test`, `server.js`, `package.json`, `Dockerfile`, `database.rules.json`, `firebase.json`, `HUONG_DAN.md`...) → **Commit changes**. (Các file cũ như `game.js`, `board.js` không dùng nữa, để lại cũng không sao.)
+3. Vào Render → dịch vụ `ma-soi` → bấm **Manual Deploy → Deploy latest commit**. Chờ **Live**.
+4. Mở link `https://ma-soi-xxxx.onrender.com`.
+
+> Render miễn phí "ngủ" sau 15 phút không ai vào, mở lần đầu chờ ~50 giây. Sau khi trang đã mở, game chạy hoàn toàn trên Firebase nên không bị chậm.
+
+### Cách B – Firebase Hosting (luôn bật, không bị ngủ, nhanh hơn)
+Cần Node.js (https://nodejs.org, bản LTS). Mở **Terminal/CMD** trong thư mục đã giải nén:
 ```
-3. Deploy lại. Không cần sửa code.
-
-Mẹo: ngồi cùng phòng nhiều người thì tắt *Giọng quản trò* ở các máy trừ một máy (⚙️ Âm thanh), nếu không sẽ nghe vọng.
-
-## 5. Bảng xếp hạng
-
-Điểm theo tháng, lưu ở `data/board.json`: thắng +3 (còn sống đến cuối +4), thua +1; chỉ tính ván từ 6 người (đổi bằng biến `BOARD_MIN`).
-Trên Render miễn phí, ổ đĩa bị xoá khi server khởi động lại. Muốn giữ lâu dài: gắn Persistent Disk và đặt `DATA_DIR` trỏ vào đó.
-Định danh người chơi dựa vào mã lưu trong trình duyệt nên dễ tạo nhiều tài khoản. Nếu định **trao thưởng thật**, hãy thêm đăng nhập (Google…) và hỏi chuyên gia pháp lý (game có thưởng tiền ở Việt Nam có thể cần giấy phép).
-
-## 6. Biến môi trường
-
-| Biến | Mặc định | Ý nghĩa |
-|---|---|---|
-| `PORT` | 3000 | Cổng chạy server |
-| `MAX_PLAYERS` | 18 | Số người tối đa mỗi phòng |
-| `MIN_PLAYERS` | 4 | Số người tối thiểu để chủ phòng bắt đầu |
-| `QUICK_MIN` | 6 | Số người để phòng Chơi nhanh bắt đầu đếm ngược |
-| `BOARD_MIN` | 6 | Số người tối thiểu để tính điểm xếp hạng |
-| `DATA_DIR` | ./data | Thư mục lưu bảng xếp hạng |
-| `ICE_SERVERS` | STUN của Google | JSON danh sách STUN/TURN |
-
-## 7. Cấu trúc code (để bạn tự sửa)
-
+npm install -g firebase-tools
+firebase login
+firebase use --add          (chọn project ma-soi, đặt biệt danh default)
+firebase deploy --only hosting
 ```
-server.js        HTTP + SSE + API (tạo/vào phòng, chơi nhanh, bảng xếp hạng)
-game.js          TOÀN BỘ luật Ma Sói + quản trò + phân kênh voice
-board.js         bảng xếp hạng
-public/index.html, style.css, app.js   giao diện
-public/audio.js  tổng hợp âm thanh (sói hú, giết, tố cáo…) + giọng quản trò
-public/voice.js  WebRTC mic
-test/sim.js      bot tự chơi nhiều ván để kiểm tra
+Firebase in ra link dạng `https://ma-soi-xxxx.web.app` – dùng link này để chơi.
+
+Nếu muốn nạp luôn Rules bằng lệnh thay vì dán tay: `firebase deploy --only database`.
+
+---
+## PHẦN 3 – Chơi thử và mời bạn bè
+1. Mở link game → nhập tên → bấm **Tạo phòng riêng** → cho phép micro. Màn hình hiện **ID phòng** 4 ký tự (ví dụ `K7QM`).
+2. Bấm **Chép ID** hoặc **Chép link** gửi bạn bè. Bạn bè mở web → nhập tên → gõ ID → thấy "Tìm thấy phòng…" → **Vào phòng**. Hoặc dùng **Chơi nhanh** để ghép phòng công khai (đủ 6 người tự đếm ngược 30 giây rồi bắt đầu).
+3. Chủ phòng bấm **⚙️ Luật ván** để chỉnh thời gian, bật/tắt vai → **Bắt đầu ván** (tối thiểu 4 người, nên chơi từ 8 người trở lên).
+4. **Chủ phòng nên dùng máy tính hoặc để màn hình luôn sáng** (game tự xin giữ màn hình sáng). Nếu chủ phòng tắt trình duyệt, người khác tự tiếp quản sau ~6–15 giây.
+
+### Luật nói chuyện (voice và chat chữ đều theo luật này)
+| Giai đoạn | Ai nói/nghe được |
+|---|---|
+| Phòng chờ / kết thúc | Mọi người nghe nhau |
+| Đêm | Chỉ Sói nghe và nói với nhau (đúng lượt Sói) |
+| Thảo luận / bỏ phiếu | Tất cả người còn sống |
+| Bào chữa | Chỉ người đang bào chữa |
+| Người đã chết | Chỉ nói chuyện với người chết khác (và nghe được cả làng) |
+
+---
+## PHẦN 4 – Âm thanh to hơn, hay hơn
+- Vào nút **🔊 Âm thanh** (thanh dưới cùng): kéo **âm lượng hiệu ứng** lên 100–150%, hoặc bấm **Âm lượng tối đa**. Âm thanh đã được tăng sẵn để nghe rõ **cả khi không đeo tai nghe**.
+- Có nhạc nền riêng cho đêm, thảo luận, bỏ phiếu, cùng tiếng sói hú, gà gáy, tiếng giết, "DUN DUN" khi tố cáo, trống dồn khi đếm phiếu, nhịp tim…
+- **Dùng âm thanh thật cho hay hơn**: bỏ file mp3/ogg vào `public/sounds/` và khai báo trong `public/sounds/manifest.json` (xem `HUONG_DAN.txt` trong thư mục đó). Tải âm thanh miễn phí bản quyền ở freesound.org hoặc pixabay.com/sound-effects.
+- Bấm **Thử âm thanh** để nghe thử ngay.
+- Lưu ý: loa ngoài quá to khiến mic của bạn thu lại tiếng game. Dùng tai nghe là tốt nhất; nếu ngồi chung phòng, hãy tắt **Giọng quản trò** ở các máy trừ một máy.
+- Màn hình **không còn rung mạnh**: mặc định chỉ nháy đỏ nhẹ khi có người chết; muốn rung nhẹ thì bật trong mục Âm thanh.
+
+---
+## PHẦN 5 – Nếu mic không nghe được nhau
+Voice nối thẳng giữa các máy (WebRTC), hầu hết mạng nhà chạy tốt. **4G, mạng công ty, trường học** có thể cần máy chủ TURN:
+1. Đăng ký TURN miễn phí (ví dụ Metered Open Relay: https://www.metered.ca/tools/openrelay/ ) để lấy `urls`, `username`, `credential`.
+2. Mở `public/firebase-config.js`, sửa dòng cuối:
+```js
+window.ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'turn:TÊN-MÁY-CHỦ:443', username: 'USER', credential: 'MẬT-KHẨU' }
+];
 ```
-- Đổi âm thanh: sửa các hàm trong `lib` ở `public/audio.js`.
-- Đổi luật/số sói/thời gian: `game.js` (`wolfCount`, `defaultSettings`).
-- Thêm vai mới: thêm vào `ROLES` (game.js + app.js), bước đêm trong `startNight`/`handle`.
+3. Tải lại file lên (Cách A: upload lại GitHub rồi Manual Deploy).
 
-## 8. Gỡ rối
+---
+## PHẦN 6 – Gỡ rối thường gặp
+| Triệu chứng | Cách xử lý |
+|---|---|
+| Trang báo **Chưa cấu hình Firebase** | Chưa dán `firebaseConfig` vào `public/firebase-config.js` (Bước 5), hoặc chưa upload lại file. |
+| Báo **Chưa bật Anonymous…** | Làm lại Bước 2. |
+| Báo **unauthorized-domain** | Authentication → **Settings → Authorized domains** → Add domain (ví dụ `ma-soi-xxxx.onrender.com`). |
+| "Không tạo được phòng… kiểm tra Rules" / "Lỗi quyền truy cập" | Rules chưa được dán/Publish (Bước 3.4). Thử tạm file `database.rules.open.json` để kiểm tra; chạy ổn rồi nhớ đổi lại `database.rules.json`. |
+| Không thấy `databaseURL` trong config | Chưa tạo Realtime Database (Bước 3). |
+| Mic không bật | Cần **HTTPS** (Render/Firebase đều có sẵn) và cho phép micro; bấm nút 🚫 ở dock để thử lại. |
+| Không nghe giọng quản trò | Trình duyệt cần có giọng tiếng Việt (Chrome/Edge/Safari thường có sẵn). Không có thì game vẫn chạy bằng chữ + âm thanh. |
+| Mất kết nối giữa ván | Mở lại link, bấm **Quay lại phòng …** trên trang chủ (dùng đúng trình duyệt cũ). |
 
-- *Không có mic*: phải dùng HTTPS (hoặc localhost) và cho phép micro; bấm nút 🚫 ở thanh dưới để thử lại.
-- *Không nghe quản trò*: trình duyệt cần có giọng tiếng Việt (Chrome/Edge/Safari có sẵn trên Windows, macOS, iOS, Android); nếu không có thì game vẫn chạy với âm thanh và chữ.
-- *Mất kết nối giữa ván*: mở lại link, bấm **Quay lại phòng** hoặc nhập lại ID và đúng tên cũ.
+## Giới hạn gói miễn phí (Spark) – tham khảo
+Realtime Database: 100 kết nối đồng thời, 1 GB lưu trữ, 10 GB tải xuống/tháng. Đủ cho vài phòng 18 người cùng lúc (voice không đi qua Firebase). Hãy xem trang giá của Firebase vì Google có thể đổi giới hạn.
+
+## Lưu ý bảo mật & công bằng
+- Chủ phòng là "quản trò" nên về kỹ thuật trình duyệt của họ biết hết vai trò. Đây là game chơi với bạn bè; đừng dùng để thi đấu có tiền thưởng.
+- Điểm xếp hạng do chính máy người chơi ghi nên có thể bị gian lận bởi người rành kỹ thuật. Nếu định **trao thưởng thật**, cần thêm đăng nhập thật và hỏi chuyên gia pháp lý.
+
+## Cấu trúc thư mục
+```
+public/index.html, style.css      giao diện
+public/app.js                     logic giao diện
+public/engine.js                  luật Ma Sói + quản trò (chạy ở máy chủ phòng)
+public/net.js, fb.js              kết nối Firebase, đổi chủ phòng
+public/voice.js                   voice chat WebRTC
+public/audio.js, sounds/          âm thanh tổng hợp + chỗ thả file âm thanh thật
+public/firebase-config.js         ⬅ DÁN CẤU HÌNH FIREBASE VÀO ĐÂY
+database.rules.json               luật bảo mật (dán vào Firebase)
+firebase.json                     cấu hình Firebase Hosting
+server.js, Dockerfile             để chạy trên Render
+test/                             bot kiểm thử (node test/engine.test.js)
+```
