@@ -261,8 +261,26 @@ const Sfx = (() => {
   const bell = (f, t = 0, vol = 0.07) => { tone({ type: 'sine', f, t, dur: 2.4, vol, a: 0.005, rev: 0.9 }); tone({ type: 'triangle', f: f * 2, t, dur: 1.6, vol: vol * 0.4, a: 0.005, rev: 0.9 }); };
   const tom = (f = 80, vol = 0.5, t = 0) => { tone({ type: 'sine', f: f * 1.6, f2: f, t, dur: 0.38, vol, a: 0.002, rev: 0.4 }); noise({ type: 'lowpass', f: 600, dur: 0.1, vol: vol * 0.3, t }); };
 
+  // Nhạc nền bằng FILE (nếu có trong sounds/manifest.json: "bg_lobby", "bg_night", "bg_day", "bg_tense", "bg_vote"). Phát nối tiếp, lặp vô hạn.
+  const bgFiles = {}; let wantKind = 'off';
+  function bgAmbience(kind) {
+    const file = bgFiles[kind];
+    if (amb && amb.file && amb.file === file) { amb.kind = kind; return true; } // cùng bài: cứ để chạy tiếp
+    if (amb) { const old = amb; old.gain.gain.cancelScheduledValues(now()); old.gain.gain.setTargetAtTime(0.0001, now(), 0.6); setTimeout(() => old.stop(), 2500); amb = null; }
+    if (!file) return false;
+    const el = new Audio('sounds/' + file); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
+    const g = ctx.createGain(); g.gain.value = 0.0001; g.gain.setTargetAtTime(ambVol * 0.7, now(), 1.2);
+    try { ctx.createMediaElementSource(el).connect(g); } catch (e) { return false; }
+    g.connect(master);
+    el.play().catch(() => {});
+    amb = { kind, file, gain: g, stop() { try { el.pause(); el.src = ''; } catch (e) { /* */ } try { g.disconnect(); } catch (e) { /* */ } } };
+    return true;
+  }
+
   function ambience(kind) {
     if (!ctx) return;
+    wantKind = kind;
+    if (kind !== 'off' && Object.keys(bgFiles).length && bgAmbience(kind)) return;
     if (amb && amb.kind === kind) return;
     if (amb) { const old = amb; old.gain.gain.cancelScheduledValues(now()); old.gain.gain.setTargetAtTime(0.0001, now(), 0.5); setTimeout(() => old.stop(), 2200); amb = null; }
     if (kind === 'off') return;
@@ -335,9 +353,11 @@ const Sfx = (() => {
     try {
       const list = await (await fetch('sounds/manifest.json', { cache: 'no-store' })).json();
       for (const [name, file] of Object.entries(list)) {
+        if (name.startsWith('bg_')) { bgFiles[name.slice(3)] = file; continue; }
         try { const buf = await (await fetch('sounds/' + file)).arrayBuffer(); samples[name] = await ctx.decodeAudioData(buf); } catch (e) { /* bỏ qua file lỗi */ }
       }
     } catch (e) { /* không có manifest => dùng âm tổng hợp */ }
+    if (Object.keys(bgFiles).length && wantKind !== 'off') { const k = wantKind; if (amb) { amb.stop(); amb = null; } ambience(k); }
   }
   function playSample(name, gain = 1.6) {
     const b = samples[name]; if (!b) return false;
@@ -352,7 +372,7 @@ const Sfx = (() => {
     play(name, ...a) { try { if (muted || !ctx) return; resume(); if (playSample(name)) return; if (lib[name]) lib[name](...a); } catch (e) { console.warn('sfx', name, e); } },
     ambience(k) { try { if (muted) k = 'off'; ambience(k); } catch (e) { console.warn('amb', e); } },
     setVolume(v) { volume = v; if (master) master.gain.value = v; },  // 0..2
-    setMusicVolume(v) { ambVol = v; if (amb && ctx) amb.gain.gain.setTargetAtTime(v, now(), 0.1); },
+    setMusicVolume(v) { ambVol = v; if (amb && ctx) amb.gain.gain.setTargetAtTime(amb.file ? v * 0.7 : v, now(), 0.1); },
     setLite(v) { LITE = !!v; localStorage.setItem('masoi-lite', v ? '1' : '0'); },
     get lite() { return LITE; },
     setMuted(m) { muted = m; if (m) ambience('off'); },

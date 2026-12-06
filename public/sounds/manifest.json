@@ -1,1 +1,7 @@
-{}
+{
+  "bg_lobby": "nhac1.mp3",
+  "bg_day": "nhac1.mp3",
+  "bg_vote": "nhac1.mp3",
+  "bg_night": "nhac2.mp3",
+  "bg_tense": "nhac2.mp3"
+}
