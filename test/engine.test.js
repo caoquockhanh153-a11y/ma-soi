@@ -14,6 +14,7 @@ async function run(n, opts = {}) {
     chat: () => {}, toast: () => {}, lobby: () => {}, snapshot: () => {},
   };
   const g = new Game('TEST', io, { speed: 0.02, minPlayers: 4, hostUid: 'u1', public: !!opts.pub, autoMin: 6 });
+  if (opts.allRoles) Object.assign(g.settings.roles, { elder: true, tanner: true });
   const uids = Array.from({ length: n }, (_, i) => 'u' + (i + 1));
   uids.forEach((u, i) => g.addPlayer(u, 'Bot' + (i + 1), null, i));
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -50,7 +51,7 @@ async function run(n, opts = {}) {
         case 'seer': once(k, () => act({ type: 'seer', target: pick(others).uid })); break;
         case 'witch': once(k, () => { if (a.victim && a.hasSave && Math.random() < 0.7) act({ type: 'witch_save' }); if (a.hasPoison && Math.random() < 0.4) act({ type: 'witch_poison', target: pick(others).uid }); act({ type: 'witch_done' }); }); break;
         case 'hunter': once(k, () => act({ type: 'hunter', target: pick(others).uid })); break;
-        case 'discuss': once(k, () => { act({ type: 'accuse', target: pick(others).uid }); if (Math.random() < 0.4) act({ type: 'ready' }); }); break;
+        case 'discuss': once(k, () => { act({ type: 'accuse', target: pick(others).uid, kind: 'lie', reason: 'noi doi mau thuan' }); if (Math.random() < 0.4) act({ type: 'ready' }); }); break;
         case 'defense': once(k, () => act({ type: 'enddefense' })); break;
         case 'vote': once(k, () => act({ type: 'vote', target: Math.random() < 0.15 ? 'skip' : pick(pub.candidates) })); break;
         default: break;
@@ -81,11 +82,12 @@ async function run(n, opts = {}) {
 
 (async () => {
   let failed = false;
-  for (const n of [4, 7, 12, 18, 18, 9]) {
+  for (const n of (process.env.QUICK ? [] : [4, 7, 12, 18, 18, 9])) {
     const o = await run(n);
     console.log(JSON.stringify(o));
     if (!o.winner || o.problems.length) failed = true;
   }
+  for (const n of (process.env.N ? process.env.N.split(',').map(Number) : [9, 14, 18])) { const o = await run(n, { allRoles: true }); console.log('đủ vai', JSON.stringify(o)); if (!o.winner || o.problems.length) failed = true; }
   const q = await run(8, { pub: true });
   console.log('phòng công khai tự bắt đầu:', JSON.stringify(q));
   if (!q.winner || q.problems.length) failed = true;

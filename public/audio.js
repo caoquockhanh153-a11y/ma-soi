@@ -4,7 +4,7 @@
  * Sfx.play('kill') / Sfx.ambience('night') / Say.speak('Trời tối rồi')
  */
 const Sfx = (() => {
-  let ctx = null, master, dry, wet, noiseBuf, amb = null, volume = 1, muted = false;
+  let ctx = null, master, dry, wet, noiseBuf, amb = null, volume = 1, muted = false, ambVol = 1;
   let LITE = localStorage.getItem('masoi-lite') ? localStorage.getItem('masoi-lite') === '1' : (navigator.hardwareConcurrency || 4) <= 4; // máy yếu: bỏ hồi âm
   const LOUD = 2.0;               // hệ số nhân độ to cho mọi hiệu ứng
   const samples = {};             // file âm thanh thật (nếu bạn bỏ vào /sounds)
@@ -18,7 +18,7 @@ const Sfx = (() => {
     master.gain.value = volume;
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -24; comp.knee.value = 10; comp.ratio.value = 14; comp.attack.value = 0.002; comp.release.value = 0.22;
-    const makeup = ctx.createGain(); makeup.gain.value = 2.6; // khuếch đại bù => nghe rõ cả khi không đeo tai nghe
+    const makeup = ctx.createGain(); makeup.gain.value = 3.6; // khuếch đại bù => nghe rõ cả khi không đeo tai nghe
     const shaper = ctx.createWaveShaper();
     const curve = new Float32Array(2048);
     for (let i = 0; i < curve.length; i++) { const x = (i / (curve.length - 1)) * 2 - 1; curve[i] = Math.tanh(x * 1.5) / Math.tanh(1.5); }
@@ -144,7 +144,7 @@ const Sfx = (() => {
     },
 
     wake_cupid() { lib.wake(660); }, wake_guard() { lib.wake(520); }, wake_wolf() { lib.wake(180, 'sawtooth'); lib.wolf_howl(0, 1.25, 0.12); },
-    wake_seer() { lib.wake(880); }, wake_witch() { lib.wake(600); },
+    wake_seer() { lib.wake(880); }, wake_elder() { lib.wake(440); }, wake_tanner() { lib.wake(500); }, wake_witch() { lib.wake(600); },
     wake(f = 600, type = 'sine') {
       tone({ type, f, dur: 1.4, vol: 0.16, a: 0.01, rev: 0.7, filter: type === 'sawtooth' ? 'lowpass' : undefined, fq: 500 });
       tone({ type: 'sine', f: f * 2, dur: 1.0, vol: 0.06, rev: 0.7 });
@@ -243,6 +243,10 @@ const Sfx = (() => {
       for (const f of [73.4, 87.3, 110]) tone({ type: 'sawtooth', f, t: 0.3, dur: 4, vol: 0.14, a: 0.8, filter: 'lowpass', fq: 400, rev: 0.8 });
       thump(0.3, 1.0); thump(1.3, 0.8);
     },
+    win_tanner() {
+      for (const [i, f] of [392, 330, 392, 523, 392, 659].entries()) tone({ type: 'square', f, t: i * 0.14, dur: 0.3, vol: 0.07, filter: 'lowpass', fq: 1800 });
+      lib.win_village && lib.win_village();
+    },
     win_lovers() {
       for (const [i, f] of [784, 988, 1175, 1568, 1175, 988, 1568].entries()) tone({ type: 'sine', f, t: i * 0.2, dur: 1.4, vol: 0.1, rev: 0.9 });
       lib.heart();
@@ -260,7 +264,7 @@ const Sfx = (() => {
     if (kind === 'off') return;
     const g = ctx.createGain();
     g.gain.value = 0.0001;
-    g.gain.setTargetAtTime(1, now(), 1.0);
+    g.gain.setTargetAtTime(ambVol, now(), 1.0);
     g.connect(dry);
     const nodes = [], timers = [];
     const mk = (type, f, vol, filt, fq) => {
@@ -325,7 +329,8 @@ const Sfx = (() => {
     init() { const c = init(); if (c && !Sfx._loaded) { Sfx._loaded = true; loadSamples(); } return c; }, resume,
     play(name, ...a) { try { if (muted || !ctx) return; resume(); if (playSample(name)) return; if (lib[name]) lib[name](...a); } catch (e) { console.warn('sfx', name, e); } },
     ambience(k) { try { if (muted) k = 'off'; ambience(k); } catch (e) { console.warn('amb', e); } },
-    setVolume(v) { volume = v; if (master) master.gain.value = v; },  // 0..1.5
+    setVolume(v) { volume = v; if (master) master.gain.value = v; },  // 0..2
+    setMusicVolume(v) { ambVol = v; if (amb && ctx) amb.gain.gain.setTargetAtTime(v, now(), 0.1); },
     setLite(v) { LITE = !!v; localStorage.setItem('masoi-lite', v ? '1' : '0'); },
     get lite() { return LITE; },
     setMuted(m) { muted = m; if (m) ambience('off'); },

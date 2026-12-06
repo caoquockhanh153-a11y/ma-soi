@@ -193,7 +193,7 @@ details.set { margin-top: 8px; } details.set summary { cursor: pointer; font-wei
 .action-bar { flex: 0 0 auto; display: grid; gap: 7px; padding: 4px 12px 8px; }
 .action-bar .row { display: flex; gap: 8px; } .action-bar .row .btn { flex: 1; }
 .action-bar .info { text-align: center; font-weight: 600; font-size: 14px; }
-.dock { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; padding: 6px 10px calc(8px + var(--sb)); background: rgba(0, 0, 0, .45); border-top: 1px solid var(--line); }
+.dock { flex: 0 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); align-items: end; padding: 6px 10px calc(8px + var(--sb)); background: rgba(0, 0, 0, .45); border-top: 1px solid var(--line); }
 .dock-btn { display: grid; justify-items: center; gap: 1px; background: none; border: 0; padding: 4px 0; border-radius: 12px; }
 .dock-btn .ico { font-size: 23px; line-height: 1.15; }
 .dock-btn .lbl { font-size: 11px; color: var(--muted); }
@@ -236,3 +236,14 @@ body.nudge #scroll { animation: nudge .35s linear; }
   .banner { animation: fadeonly 2.7s forwards; } @keyframes fadeonly { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
   body.nudge #scroll, .tile.died, .rcard { animation: none; }
 }
+
+/* ============ CẢM XÚC + CHẨN ĐOÁN ============ */
+.emo { position: fixed; z-index: 60; font-size: 34px; pointer-events: none; animation: emoUp 2s ease-out forwards; text-shadow: 0 4px 14px rgba(0,0,0,.5); }
+@keyframes emoUp { 0% { transform: translateY(0) scale(.4); opacity: 0; } 15% { transform: translateY(-14px) scale(1.25); opacity: 1; } 100% { transform: translateY(-120px) scale(1); opacity: 0; } }
+.emo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.emo-grid button { font-size: 34px; padding: 10px 0; border-radius: 16px; border: 1px solid var(--line); background: var(--glass2); }
+.emo-grid button:active { transform: scale(.88); }
+.diag { display: grid; gap: 4px; font-size: 13.5px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.06); }
+#accWhy { padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: rgba(255,255,255,.1); color: var(--text); font-size: 15px; }
+.dock-btn .lbl { font-size: 10.5px; }
+@media (min-width: 780px) { .emo { font-size: 44px; } }

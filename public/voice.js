@@ -9,7 +9,7 @@
 const Voice = (() => {
   let iceServers = [], myId = null, sendSignal = null;
   let stream = null, micTrack = null;
-  let canSpeak = true, selfMuted = false, hearSet = new Set(), deafened = false;
+  let canSpeak = true, selfMuted = false, hearSet = new Set(), hearAll = true, deafened = false, blocked = false, lastErr = '';
   const peers = new Map();
   const levels = {};
   let actx = null, localAn = null;
@@ -42,15 +42,22 @@ const Voice = (() => {
   }
 
   async function start(cfg) {
-    iceServers = cfg.iceServers && cfg.iceServers.length ? cfg.iceServers : [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
+    iceServers = cfg.iceServers && cfg.iceServers.length ? cfg.iceServers : [
+      { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302', 'stun:stun3.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+      // máy chủ chuyển tiếp miễn phí dự phòng (giúp nói chuyện qua 4G / mạng công ty). Nếu vẫn lỗi, hãy dùng TURN riêng (xem HUONG_DAN).
+      { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turns:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
+    ];
     myId = cfg.myId;
     sendSignal = cfg.signal;
     if (stream) return true;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-        video: false,
-      });
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Trình duyệt không hỗ trợ micro (cần https).');
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      } catch (e1) {
+        if (e1 && (e1.name === 'NotAllowedError' || e1.name === 'SecurityError')) throw e1;
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); // thử lại cách đơn giản nhất
+      }
       micTrack = stream.getAudioTracks()[0];
       hasMic = true;
       localAn = analyser(stream);
@@ -59,16 +66,22 @@ const Voice = (() => {
       return true;
     } catch (e) {
       console.warn('Không mở được micro:', e);
+      lastErr = (e && e.name) || String(e);
       hasMic = false;
       listeners.status(e);
       return false;
     }
   }
 
+  function tryPlay(a) {
+    const r = a.play();
+    if (r && r.catch) r.then(() => { if (blocked) { blocked = false; listeners.status(); } }).catch(() => { if (!blocked) { blocked = true; listeners.status(); } });
+  }
+
   function applyMic() { if (micTrack) micTrack.enabled = canSpeak && !selfMuted; }
 
   function applyHear() {
-    for (const [id, p] of peers) if (p.audio) p.audio.muted = deafened || !hearSet.has(id);
+    for (const [id, p] of peers) if (p.audio) p.audio.muted = deafened || !(hearAll || hearSet.has(id));
   }
 
   /* ---------- Kết nối ---------- */
@@ -89,8 +102,9 @@ const Voice = (() => {
         entry.audio = a;
       }
       entry.audio.srcObject = ms;
-      entry.audio.muted = deafened || !hearSet.has(id);
-      entry.audio.play().catch(() => {});
+      entry.audio.muted = deafened || !(hearAll || hearSet.has(id));
+      entry.audio.volume = 1;
+      tryPlay(entry.audio);
       entry.an = analyser(ms);
     };
     pc.onconnectionstatechange = () => {
@@ -188,20 +202,23 @@ const Voice = (() => {
   /* ---------- Vòng lặp đo mức âm (hiện ai đang nói) ---------- */
   setInterval(() => {
     if (localAn) levels[myId] = micTrack && micTrack.enabled ? rms(localAn.an, localAn.buf) : 0;
-    for (const [id, p] of peers) levels[id] = p.an && hearSet.has(id) && !deafened ? rms(p.an.an, p.an.buf) : 0;
+    for (const [id, p] of peers) levels[id] = p.an && (hearAll || hearSet.has(id)) && !deafened ? rms(p.an.an, p.an.buf) : 0;
   }, 90);
 
   return {
     start, peerUp, ensurePeer, peerDown: close, onSignal, levels,
-    setPolicy(speak, hear) { canSpeak = !!speak; hearSet = new Set(hear); applyMic(); applyHear(); },
+    setPolicy(speak, hear) { canSpeak = !!speak; hearAll = false; hearSet = new Set(hear); applyMic(); applyHear(); },
     setSelfMute(m) { selfMuted = m; applyMic(); },
     setDeafen(d) { deafened = d; applyHear(); },
     get hasMic() { return hasMic; },
     get selfMuted() { return selfMuted; },
     onStatus(fn) { listeners.status = fn; },
-    unlock() { ac(); for (const p of peers.values()) if (p.audio) p.audio.play().catch(() => {}); },
+    unlock() { ac(); for (const p of peers.values()) if (p.audio) tryPlay(p.audio); },
+    get blocked() { return blocked; },
+    get lastError() { return lastErr; },
+    states() { const o = {}; for (const [id, p] of peers) o[id] = p.pc.connectionState === 'connected' ? 'ok' : p.pc.connectionState === 'failed' ? 'bad' : 'wait'; return o; },
     connectedCount() { let n = 0; for (const p of peers.values()) if (p.pc.connectionState === 'connected') n++; return n; },
     peerCount() { return peers.size; },
-    stop() { for (const id of [...peers.keys()]) close(id); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; hasMic = false; },
+    stop() { for (const id of [...peers.keys()]) close(id); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; hasMic = false; hearAll = true; },
   };
 })();

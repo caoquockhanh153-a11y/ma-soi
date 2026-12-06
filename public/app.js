@@ -13,16 +13,19 @@ const ROLES = {
   hunter:   { name: 'Thợ săn',  emoji: '🏹', team: 'Phe Dân làng', desc: 'Khi bạn chết, dù vì lý do gì, bạn được bắn hạ một người đi cùng. Ai cũng phải dè chừng bạn.' },
   witch:    { name: 'Phù thủy', emoji: '🧪', team: 'Phe Dân làng', desc: 'Bạn có 1 bình cứu và 1 bình độc, mỗi bình chỉ dùng một lần cả ván. Mỗi đêm bạn biết ai bị Sói cắn.' },
   cupid:    { name: 'Cupid',    emoji: '💘', team: 'Phe Dân làng', desc: 'Đêm đầu tiên, chọn hai người trở thành đôi tình nhân: một người chết thì người kia chết theo. Nếu đôi tình nhân khác phe sống sót đến cuối, họ cùng thắng.' },
+  elder:    { name: 'Già làng', emoji: '👴', team: 'Phe Dân làng', desc: 'Bạn sống sót qua lần đầu bị Ma Sói cắn (không ai biết). Lần thứ hai thì không may mắn nữa. Hãy dùng sự từng trải để dẫn dắt làng.' },
+  tanner:   { name: 'Kẻ chán đời', emoji: '🤡', team: 'Phe thứ ba – chơi một mình', desc: 'Bạn chán đời và muốn bị làng TREO CỔ. Nếu bạn bị bỏ phiếu treo cổ, bạn thắng ngay và mọi người khác thua! Hãy tỏ ra đáng ngờ… nhưng đừng lộ liễu quá.' },
 };
+const EMO = M.EMOTES, EVK = M.EV_KINDS;
 const CH = { all: 'cả làng', wolves: 'bầy sói 🐺', dead: 'cõi âm 💀' };
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ---------------- cài đặt cá nhân ---------------- */
-const prefs = Object.assign({ sfx: 1, music: true, narrator: true, deafen: false, shake: false, flash: true }, JSON.parse(localStorage.getItem('masoi-prefs2') || '{}'));
+const prefs = Object.assign({ sfx: 1.3, music: true, musicVol: 1, narrator: true, deafen: false, shake: false, flash: true }, JSON.parse(localStorage.getItem('masoi-prefs3') || '{}'));
 const savePrefs = () => localStorage.setItem('masoi-prefs2', JSON.stringify(prefs));
-Sfx.setVolume(prefs.sfx); Say.setEnabled(prefs.narrator); Voice.setDeafen(prefs.deafen);
+Sfx.setVolume(prefs.sfx); Sfx.setMusicVolume(prefs.musicVol); Say.setEnabled(prefs.narrator); Voice.setDeafen(prefs.deafen);
 
 /* ---------------- bầu trời (canvas, rất nhẹ: chỉ vẽ sao + 1 ảnh trăng dựng sẵn) ---------------- */
 const Sky = (() => {
@@ -160,13 +163,20 @@ async function go(kind, forceCode) {
 async function startVoice() {
   S.voiceReady = false;
   await Voice.start({ iceServers: window.ICE_SERVERS || [], myId: Net.uid, signal: (to, data) => Net.signal(to, data) });
-  if (!Voice.hasMic) toast('Không bật được micro – bạn vẫn nghe và chat chữ được.');
+  if (!Voice.hasMic) toast(micErr());
   S.voiceReady = true;
   syncPeers(Net.members);
   S.sigQ.splice(0).forEach(([f, d]) => Voice.onSignal(f, d));
   invalidate();
 }
 
+function micErr() {
+  const e = Voice.lastError;
+  if (e === 'NotAllowedError' || e === 'SecurityError') return 'Bạn đã CHẶN micro. Bấm biểu tượng ổ khoá cạnh địa chỉ web → cho phép Micro → tải lại trang.';
+  if (e === 'NotFoundError') return 'Máy không tìm thấy micro. Hãy cắm tai nghe có mic.';
+  if (e === 'NotReadableError') return 'Micro đang bị ứng dụng khác dùng (Zalo, Zoom…). Hãy tắt chúng rồi bấm nút Mic.';
+  return 'Không bật được micro – bạn vẫn nghe và chat chữ được.';
+}
 function syncPeers(m) {
   const online = {};
   for (const [u, x] of Object.entries(m || {})) if (x && x.online && u !== Net.uid) online[u] = 1;
@@ -206,12 +216,21 @@ async function leave(skip) {
    ==================================================================== */
 function onFx(f) {
   if (f.kick) { alert(f.kick); leave(true); return; }
+  if (f.emote) { floatEmote(f.emote.from, f.emote.e); return; }
   if (f.toast) toast(f.toast);
   if (f.sfx) Sfx.play(f.sfx);
   if (f.say) Say.speak(f.say);
   if (f.banner) showBanner(f.banner);
   if (['kill', 'hang', 'gun', 'seer_wolf'].includes(f.sfx)) { if (prefs.flash) vignette(); if (prefs.shake) nudge(); }
   if (f.dead) { f.dead.forEach((id) => S.justDied.add(id)); setTimeout(() => { f.dead.forEach((id) => S.justDied.delete(id)); invalidate(); }, 1500); }
+}
+function floatEmote(uid, e) {
+  const t = tiles.get(uid); if (!t) return;
+  const r = t.getBoundingClientRect(), n = document.createElement('div');
+  n.className = 'emo'; n.textContent = e;
+  n.style.left = (r.left + r.width / 2 - 16 + (Math.random() * 24 - 12)) + 'px'; n.style.top = (r.top + 4) + 'px';
+  document.body.appendChild(n); setTimeout(() => n.remove(), 2100);
+  if (uid !== Net.uid) Sfx.play('pop');
 }
 function showBanner(b) {
   const el = $('#banner');
@@ -308,6 +327,7 @@ function renderVoiceLine(v) {
   else if (Voice.selfMuted) left = '<span class="bad">🔇 Bạn đang tắt mic</span>';
   else if (v.speak === 'none') left = '<span class="bad">🤐 Bạn đang im lặng (chưa đến lượt nói)</span>';
   else left = `🎙️ Bạn đang nói với <b>${CH[v.speak]}</b>`;
+  if (Voice.blocked) left = '<span class="bad">🔇 Chạm vào màn hình để BẬT TIẾNG nghe mọi người</span>';
   $('#voiceLine').innerHTML = `<span>${left}</span><span>🔊 ${Voice.connectedCount()}/${others}</span>`;
 }
 
@@ -320,7 +340,7 @@ function renderPrompt(v) {
   else if (k === 'seer') html = a.done ? 'Bạn đã soi xong. Hãy ghi nhớ!' : 'Chọn một người để <b>soi</b> 🔮';
   else if (k === 'witch') html = a.victim ? `Đêm nay <b>${nm(a.victim)}</b> bị Sói cắn.` : (a.hasSave || a.hasPoison ? 'Đêm nay không ai bị cắn.' : 'Bạn đã dùng hết thuốc.');
   else if (k === 'hunter') html = 'Bạn đã ngã xuống! Chọn người để <b>bắn theo</b> 🏹';
-  else if (k === 'discuss') html = 'Chạm vào người bạn nghi ngờ rồi bấm <b>Tố cáo</b>. Cả làng đang nghe bạn!';
+  else if (k === 'discuss') html = 'Muốn tố cáo ai, phải nêu <b>bằng chứng + lý do</b>. Chạm vào người bạn nghi rồi bấm <b>Tố cáo</b>.';
   else if (k === 'defense') html = 'Bạn đang bị tố cáo – <b>bào chữa</b> ngay!';
   else if (k === 'vote') html = a.vote ? `Bạn đã bỏ phiếu: <b>${a.vote === 'skip' ? 'bỏ qua' : nm(a.vote)}</b> (chạm người khác để đổi)` : 'Chạm vào người bạn muốn <b>treo cổ</b> ⚖️';
   else if (p.phase === 'night') html = v.me.alive ? '😴 Bạn đang ngủ… Im lặng lắng nghe.' : '💀 Bạn đã chết – lặng lẽ theo dõi.';
@@ -346,7 +366,7 @@ function renderLobby(v) {
   const key = JSON.stringify([v.players.length, v.host, p.settings, p.public]);
   if (key === S.lobbyKey) return;
   S.lobbyKey = key;
-  const st = p.settings, roleTog = ['seer', 'guard', 'witch', 'hunter', 'cupid'].map((r) => `<button class="tog ${st.roles[r] ? 'on' : ''}" data-role="${r}" ${v.host ? '' : 'disabled'}>${ROLES[r].emoji} ${ROLES[r].name}</button>`).join('');
+  const st = p.settings, roleTog = ['seer', 'guard', 'witch', 'hunter', 'cupid', 'elder', 'tanner'].map((r) => `<button class="tog ${st.roles[r] ? 'on' : ''}" data-role="${r}" ${v.host ? '' : 'disabled'}>${ROLES[r].emoji} ${ROLES[r].name}</button>`).join('');
   el.innerHTML = `
     <div class="idrow"><div><div class="idlabel">ID phòng – gửi cho bạn bè</div><div class="bigid">${esc(p.code)}</div></div>
       <div class="btns"><button class="btn small primary" id="btnCopyId">Chép ID</button><button class="btn small" id="btnCopyLink">Chép link</button></div></div>
@@ -454,7 +474,7 @@ function renderOver(v) {
   const key = p.gameId + v.host;
   if (key === S.overKey) return;
   S.overKey = key; el.hidden = false;
-  const title = { village: '🏆 Dân làng thắng!', wolf: '🐺 Ma Sói thắng!', lovers: '💘 Đôi tình nhân thắng!' }[p.winner] || 'Kết thúc';
+  const title = { village: '🏆 Dân làng thắng!', wolf: '🐺 Ma Sói thắng!', lovers: '💘 Đôi tình nhân thắng!', tanner: '🤡 Kẻ chán đời thắng!' }[p.winner] || 'Kết thúc';
   el.innerHTML = `<p class="winner">${title}</p><p class="note">Tất cả vai trò đã được lật. Cảm ơn mọi người đã chơi!</p>
     ${v.host ? '<button class="btn primary" id="btnAgain" style="width:100%;margin-top:8px">Chơi ván mới</button>' : '<p class="note">Chờ chủ phòng bắt đầu ván mới…</p>'}<div id="overTop"></div>`;
   const b = $('#btnAgain'); if (b) b.onclick = () => send({ type: 'reset' });
@@ -462,7 +482,7 @@ function renderOver(v) {
 async function scoreGame(v) {
   S.scored = v.pub.gameId;
   const w = v.pub.winner, me = v.me;
-  const win = w === 'wolf' ? me.role === 'wolf' : w === 'village' ? me.role !== 'wolf' : !!me.lover && me.alive;
+  const win = w === 'tanner' ? me.role === 'tanner' : w === 'wolf' ? me.role === 'wolf' : w === 'village' ? me.role !== 'wolf' : !!me.lover && me.alive;
   try { await Net.addScore({ gameId: v.pub.gameId, n: v.players.length, win, alive: me.alive, name }); } catch (e) { console.warn('score', e); }
   setTimeout(async () => { const d = await Net.top().catch(() => null); const t = $('#overTop'); if (d && t) t.innerHTML = `<h2 style="margin-top:14px">🏆 Top tháng ${d.season}</h2><ol class="top">${d.top.slice(0, 5).map((e) => `<li><b>${esc(e.n)}</b> – ${e.p} điểm</li>`).join('')}</ol>`; }, 1200);
 }
@@ -486,7 +506,7 @@ function renderAction(v) {
     case 'hunter': html = btn(S.pick[0] ? `Bắn ${sel}! 🏹` : 'Chọn người để bắn', 'hunter', 'danger', !S.pick[0]); break;
     case 'discuss': {
       const alive = v.players.filter((p) => p.alive && p.connected), ready = alive.filter((p) => p.ready).length;
-      html = (a.accuse ? `<div class="info">Bạn đang tố cáo: <b>${nm(a.accuse)}</b></div>` : '') + `<div class="row">${btn(S.pick[0] ? `👉 Tố cáo ${sel}` : '👉 Chọn người để tố cáo', 'accuse', 'danger', !S.pick[0])}${btn(`✋ Bỏ phiếu ngay (${ready}/${alive.length})`, 'ready', a.ready ? 'primary' : '')}</div>`; break;
+      html = (a.accuse ? `<div class="info">Bạn đang tố cáo: <b>${nm(a.accuse)}</b> <button class="btn small" data-do="accuse">Rút lại</button></div>` : '') + `<div class="row">${btn(S.pick[0] ? `👉 Tố cáo ${sel}` : '👉 Chọn người để tố cáo', 'accuse', 'danger', !S.pick[0])}${btn(`✋ Bỏ phiếu ngay (${ready}/${alive.length})`, 'ready', a.ready ? 'primary' : '')}</div>`; break;
     }
     case 'defense': html = btn('Xong bào chữa', 'enddefense', 'primary'); break;
     case 'vote': html = btn('Bỏ qua – không treo ai', 'skipvote', a.vote === 'skip' ? 'primary' : ''); break;
@@ -505,7 +525,7 @@ $('#actionBar').addEventListener('click', (e) => {
     case 'guard': send({ type: 'guard', target: f }); break;
     case 'seer': send({ type: 'seer', target: f }); break;
     case 'hunter': send({ type: 'hunter', target: f }); break;
-    case 'accuse': send({ type: 'accuse', target: f }); S.pick = []; invalidate(); break;
+    case 'accuse': if (a_cancel()) break; openSheet('accuse'); break;
     case 'ready': send({ type: 'ready' }); break;
     case 'enddefense': send({ type: 'enddefense' }); break;
     case 'skipvote': send({ type: 'vote', target: 'skip' }); break;
@@ -536,13 +556,16 @@ $('#btnMic').onclick = async () => {
   unlock();
   if (!Voice.hasMic) {
     const ok = await Voice.start({ iceServers: window.ICE_SERVERS || [], myId: Net.uid, signal: (to, data) => Net.signal(to, data) });
-    if (ok) { S.prevOnline = {}; syncPeers(Net.members); if (S.priv) Voice.setPolicy(S.priv.speak !== 'none', toArr(S.priv.hear)); toast('Đã bật micro!'); } else toast('Trình duyệt chưa cho dùng micro. Hãy cấp quyền trong cài đặt trang web.');
+    if (ok) { S.prevOnline = {}; syncPeers(Net.members); if (S.priv) Voice.setPolicy(S.priv.speak !== 'none', toArr(S.priv.hear)); toast('Đã bật micro!'); } else toast(micErr());
   } else Voice.setSelfMute(!Voice.selfMuted);
   invalidate();
 };
 $('#btnRole').onclick = () => { const v = view(); if (v && v.me.role) showRoleCard(v, false); else toast('Chưa có vai trò – chờ ván bắt đầu.'); };
+$('#btnEmote').onclick = () => openSheet('emote');
 $('#btnSound').onclick = () => openSheet('sound');
 $('#btnMenu').onclick = () => openSheet('menu');
+
+function a_cancel() { const v = view(); if (v && v.me.act && v.me.act.accuse && !S.pick[0]) { send({ type: 'accuse', target: '' }); return true; } return false; }
 
 /* ----- sheet ----- */
 function openSheet(k) { S.sheet = k; $('#sheet').hidden = false; renderSheet(true); }
@@ -553,25 +576,55 @@ function renderSheet(first) {
     $('#sheetTitle').textContent = 'Âm thanh & hiệu ứng';
     if (!first && c.querySelector('#sfxVol')) return;
     c.innerHTML = `
-      <div class="slider-row"><span>Âm lượng hiệu ứng: <b id="sfxPct">${Math.round(prefs.sfx * 100)}%</b> <span class="note">(kéo to hết cỡ nếu không đeo tai nghe)</span></span><input id="sfxVol" type="range" min="0" max="1.5" step="0.05" value="${prefs.sfx}"></div>
+      <div class="slider-row"><span>Âm lượng hiệu ứng: <b id="sfxPct">${Math.round(prefs.sfx * 100)}%</b> <span class="note">(kéo to hết cỡ nếu không đeo tai nghe)</span></span><input id="sfxVol" type="range" min="0" max="2" step="0.05" value="${prefs.sfx}"></div>
+      <div class="slider-row"><span>Âm lượng nhạc nền: <b id="musPct">${Math.round(prefs.musicVol * 100)}%</b></span><input id="musVol" type="range" min="0" max="2" step="0.05" value="${prefs.musicVol}"></div>
       <div class="togs"><button class="tog ${prefs.music ? 'on' : ''}" id="tgMusic">🎵 Nhạc nền</button><button class="tog ${prefs.narrator ? 'on' : ''}" id="tgNar">🗣️ Giọng quản trò</button><button class="tog ${prefs.deafen ? 'on' : ''}" id="tgDeaf">🔈 Tắt nghe mọi người</button></div>
       <div class="togs"><button class="tog ${prefs.flash ? 'on' : ''}" id="tgFlash">🔴 Nháy đỏ khi có người chết</button><button class="tog ${prefs.shake ? 'on' : ''}" id="tgShake">📳 Rung màn hình (nhẹ)</button><button class="tog ${Sfx.lite ? 'on' : ''}" id="tgLite">🪶 Chế độ nhẹ (máy yếu, bỏ hồi âm)</button></div>
       <div class="togs"><button class="btn small" id="tgMax">🔊 Âm lượng tối đa</button><button class="btn small" id="tgTest">▶ Thử âm thanh</button></div>
       <p class="note">Mẹo: nếu ngồi cùng phòng với bạn bè, hãy tắt "Giọng quản trò" trên các máy trừ một máy.</p>`;
     $('#sfxVol').oninput = (e) => { prefs.sfx = +e.target.value; Sfx.setVolume(prefs.sfx); $('#sfxPct').textContent = Math.round(prefs.sfx * 100) + '%'; savePrefs(); };
+    $('#musVol').oninput = (e) => { prefs.musicVol = +e.target.value; Sfx.setMusicVolume(prefs.musicVol); $('#musPct').textContent = Math.round(prefs.musicVol * 100) + '%'; savePrefs(); };
     const tg = (id, key, fn) => { $(id).onclick = (e) => { prefs[key] = !prefs[key]; e.target.classList.toggle('on', prefs[key]); savePrefs(); if (fn) fn(); }; };
     tg('#tgMusic', 'music', () => { music.last = ''; invalidate(); }); tg('#tgNar', 'narrator', () => Say.setEnabled(prefs.narrator)); tg('#tgDeaf', 'deafen', () => Voice.setDeafen(prefs.deafen));
     tg('#tgFlash', 'flash'); tg('#tgShake', 'shake');
     $('#tgLite').onclick = (e) => { Sfx.setLite(!Sfx.lite); e.target.classList.toggle('on', Sfx.lite); };
-    $('#tgMax').onclick = () => { prefs.sfx = 1.5; Sfx.setVolume(1.5); savePrefs(); $('#sfxVol').value = 1.5; $('#sfxPct').textContent = '150%'; };
+    $('#tgMax').onclick = () => { prefs.sfx = 2; prefs.musicVol = 1.5; Sfx.setVolume(2); Sfx.setMusicVolume(1.5); savePrefs(); $('#sfxVol').value = 2; $('#sfxPct').textContent = '200%'; $('#musVol').value = 1.5; $('#musPct').textContent = '150%'; };
     $('#tgTest').onclick = () => { unlock(); Sfx.play('wolf_howl'); setTimeout(() => Sfx.play('accuse'), 1800); setTimeout(() => Sfx.play('kill'), 3000); Say.speak('Xin chào, tôi là quản trò của ngôi làng.'); };
+  } else if (S.sheet === 'accuse') {
+    $('#sheetTitle').textContent = 'Tố cáo – nêu bằng chứng';
+    if (!first && c.querySelector('#accWhy')) return;
+    const v = view(), id = S.pick[0], nmz = v && v.byId[id] ? esc(v.byId[id].name) : '';
+    if (!id) { c.innerHTML = '<p>Hãy đóng bảng này, chạm vào người bạn nghi ngờ rồi bấm Tố cáo lại.</p>'; return; }
+    S.accKind = S.accKind || 'lie';
+    c.innerHTML = `<p>Bạn tố cáo <b>${nmz}</b>. Chọn loại bằng chứng và viết lý do ngắn gọn (tối thiểu 6 chữ). Tố cáo bừa sẽ bị cả làng nghi ngờ lại!</p>
+      <div class="togs">${Object.entries(EVK).map(([k, t]) => `<button class="tog ${S.accKind === k ? 'on' : ''}" data-k="${k}">${t}</button>`).join('')}</div>
+      <input id="accWhy" maxlength="90" autocomplete="off" placeholder="Ví dụ: Đêm qua nó bênh Sói, phiếu của nó lạ lắm…" style="width:100%;margin:8px 0">
+      <button class="btn danger" id="accGo" style="width:100%">👉 Tố cáo ${nmz}</button>`;
+    c.querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => { S.accKind = b.dataset.k; c.querySelectorAll('[data-k]').forEach((x) => x.classList.toggle('on', x === b)); }; });
+    $('#accGo').onclick = () => {
+      const why = $('#accWhy').value.trim();
+      if (why.length < 6) { toast('Hãy ghi lý do (ít nhất 6 chữ).'); return; }
+      send({ type: 'accuse', target: id, kind: S.accKind, reason: why });
+      S.pick = []; S.sheet = null; $('#sheet').hidden = true; invalidate();
+    };
+    setTimeout(() => { const i = $('#accWhy'); if (i) i.focus(); }, 60);
+  } else if (S.sheet === 'emote') {
+    $('#sheetTitle').textContent = 'Biểu cảm';
+    if (!first && c.querySelector('.emo-grid')) return;
+    c.innerHTML = `<div class="emo-grid">${EMO.map((e) => `<button data-e="${e}">${e}</button>`).join('')}</div><p class="note">Mọi người sẽ thấy biểu cảm bay lên từ ô của bạn.</p>`;
+    c.querySelector('.emo-grid').onclick = (ev) => { const b = ev.target.closest('button'); if (!b) return; Sfx.play('click'); send({ type: 'emote', e: b.dataset.e }); };
   } else if (S.sheet === 'menu') {
     $('#sheetTitle').textContent = 'Menu';
     const p = S.pub;
     c.innerHTML = `<div class="card" style="background:rgba(255,255,255,.06)">ID phòng: <b style="font-family:var(--display);font-size:26px;letter-spacing:.12em">${esc(p ? p.code : '')}</b></div>
       <div class="togs"><button class="btn small primary" id="mCopyId">Chép ID</button><button class="btn small" id="mCopyLink">Chép link mời</button></div>
       ${p && p.roleList ? `<div class="note">Vai trong ván này: ${Object.entries(p.roleList).map(([r, n]) => `${n} ${ROLES[r].name}`).join(', ')}</div>` : ''}
+      <div class="note" style="margin:8px 0 4px"><b>Kiểm tra âm thanh:</b> micro của bạn: ${Voice.hasMic ? (Voice.selfMuted ? '🔇 đang tắt' : '✅ đã bật') : '❌ chưa bật'}</div>
+      <div class="diag">${(S.pub ? Object.values(S.pub.players) : []).filter((x) => x.uid !== Net.uid).map((x) => { const st = Voice.states()[x.uid]; return `<div>${esc(x.avatar)} ${esc(x.name)}: ${!x.connected ? '⚫ ngoại tuyến' : st === 'ok' ? '🟢 nghe được' : st === 'bad' ? '🔴 lỗi kết nối' : '🟡 đang kết nối…'}</div>`; }).join('') || '<div>Chưa có ai khác.</div>'}</div>
+      <p class="note">Nếu 🔴/🟡 mãi: hai bạn đang ở mạng khác nhau (4G ↔ Wi-Fi). Hãy bấm "Thử nối lại" hoặc xem HUONG_DAN phần TURN.</p>
+      <div class="togs"><button class="btn small" id="mRetry">🔁 Thử nối lại mic</button></div>
       <button class="btn danger" id="mLeave">Rời phòng</button>`;
+    $('#mRetry').onclick = () => { S.prevOnline = {}; syncPeers(Net.members); toast('Đang nối lại…'); };
     $('#mCopyId').onclick = () => copyText(p.code, 'Đã chép ID phòng');
     $('#mCopyLink').onclick = () => copyText(`${location.origin}${location.pathname}?room=${p.code}`, 'Đã chép link mời');
     $('#mLeave').onclick = () => { if (confirm('Rời phòng?')) leave(); };
@@ -619,3 +672,5 @@ setInterval(() => { const v = S.inRoom && S.pub ? view() : null; if (v) renderVo
 Voice.onStatus(() => { if (S.inRoom && S.pub) invalidate(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) unlock(); });
 
+
+addEventListener('pointerdown', () => { if (S.inRoom) { Sfx.resume(); Voice.unlock(); } }, { passive: true });
