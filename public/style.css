@@ -319,3 +319,6 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in sr
 /* hiệu năng trên máy yếu */
 @media (max-width: 700px) { .card, .tile, #feed { box-shadow: none; } }
 @media (hover: none) { .btn:hover { filter: none; } }
+
+.scen { width: 100%; margin: 6px 0 10px; padding: 11px 12px; border-radius: 14px; border: 1.5px solid var(--line); background: rgba(255,255,255,.1); color: inherit; font-size: 15px; }
+.scen option { color: #111; }

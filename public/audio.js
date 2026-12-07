@@ -144,7 +144,7 @@ const Sfx = (() => {
     },
 
     wake_cupid() { lib.wake(660); }, wake_guard() { lib.wake(520); }, wake_wolf() { lib.wake(180, 'sawtooth'); lib.wolf_howl(0, 1.25, 0.12); },
-    wake_seer() { lib.wake(880); }, wake_elder() { lib.wake(440); }, wake_tanner() { lib.wake(500); }, wake_assassin() { lib.wake(240, 'sawtooth'); }, wake_detective() { lib.wake(740); },
+    wake_seer() { lib.wake(880); }, wake_elder() { lib.wake(440); }, wake_tanner() { lib.wake(500); }, wake_wolfseer() { lib.wake(300, 'sawtooth'); }, wake_oldhag() { lib.wake(420); }, wake_assassin() { lib.wake(240, 'sawtooth'); }, wake_detective() { lib.wake(740); },
     curse() { tone({ type: 'sawtooth', f: 90, f2: 45, dur: 1.6, vol: 0.2, filter: 'lowpass', fq: 400, rev: 0.7 }); lib.wolf_howl(0.2, 0.9, 0.2); },
     fool() { for (const [i, f] of [392, 330, 262].entries()) tone({ type: 'square', f, t: i * 0.16, dur: 0.25, vol: 0.1, filter: 'lowpass', fq: 1200, rev: 0.3 }); }, wake_witch() { lib.wake(600); },
     wake(f = 600, type = 'sine') {
