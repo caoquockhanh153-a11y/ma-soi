@@ -1,6 +1,6 @@
 'use strict';
 /** Kiểm thử engine bằng bot (không cần Firebase). Chạy: node test/engine.test.js */
-const { Game, ROLES } = require('../public/engine.js');
+const { Game, ROLES, isWolfSide } = require('../public/engine.js');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function run(n, opts = {}) {
@@ -14,7 +14,7 @@ async function run(n, opts = {}) {
     chat: () => {}, toast: () => {}, lobby: () => {}, snapshot: () => {},
   };
   const g = new Game('TEST', io, { speed: 0.02, minPlayers: 4, hostUid: 'u1', public: !!opts.pub, autoMin: 6 });
-  if (opts.allRoles) Object.assign(g.settings.roles, { elder: true, tanner: true, assassin: true, girl: true, detective: true, cursed: true, fool: true, wolfcub: true, wolfseer: true, oldhag: true, mayor: true, lycan: true });
+  if (opts.allRoles) Object.assign(g.settings.roles, { elder: true, tanner: true, assassin: true, girl: true, detective: true, cursed: true, fool: true, wolfcub: true, wolfseer: true, oldhag: true, mayor: true, lycan: true, prince: true, tough: true, sick: true, mother: true, twin: true, admirer: true, mystic: true, aura: true, apprentice: true, pacifist: true, priest: true, enchanter: true, huntress: true, clone: true, rabble: true, cultleader: true, wolfboss: true, alpha: true, lonewolf: true, vegwolf: true, traitor: true });
   const uids = Array.from({ length: n }, (_, i) => 'u' + (i + 1));
   uids.forEach((u, i) => g.addPlayer(u, 'Bot' + (i + 1), null, i));
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -30,12 +30,12 @@ async function run(n, opts = {}) {
       if (!me) continue;
       // ---- kiểm tra rò rỉ ----
       if (pub.phase === 'night' && me.alive) {
-        if (me.role !== 'wolf' && me.role !== 'wolfcub' && me.role !== 'wolfseer' && me.hear.length) problems.push(`đêm mà dân nghe được ${me.hear.length}`);
-        if ((me.role === 'wolf' || me.role === 'wolfcub' || me.role === 'wolfseer') && pub.step !== 'wolf' && me.hear.length) problems.push('sói nghe ngoài lượt');
+        if (!isWolfSide(me) && me.hear.length) problems.push(`đêm mà dân nghe được ${me.hear.length}`);
+        if (isWolfSide(me) && pub.step !== 'wolf' && me.hear.length) problems.push('sói nghe ngoài lượt');
       }
       if (pub.phase === 'discuss' && me.alive && me.hear.some((h) => !pub.players[h].alive)) problems.push('sống nghe chết');
       if (pub.phase === 'defense' && me.alive && me.hear.length > 1) problems.push('bào chữa nghe >1');
-      if (me.alive && pub.phase !== 'over') for (const [u, r] of Object.entries(me.roles)) if (u !== uid && pub.players[u].alive && !((me.role === 'wolf' || me.role === 'wolfcub' || me.role === 'wolfseer') && (r === 'wolf' || r === 'wolfcub' || r === 'wolfseer'))) problems.push('lộ vai người sống');
+      if (me.alive && pub.phase !== 'over') for (const [u, r] of Object.entries(me.roles)) if (u !== uid && pub.players[u].alive && !(isWolfSide(me) && isWolfSide({ role: r }))) problems.push('lộ vai người sống');
       if (pub.phase === 'night' && me.role !== 'wolf') for (const p of P) if (p.alive && p.role) problems.push('pub lộ vai người sống');
       if (pub.phase === 'night' && pub.deadline && !me.act) { /* deadline công khai ban đêm là rò rỉ */ problems.push('deadline đêm lộ'); }
       // ---- hành động bot ----
@@ -54,7 +54,7 @@ async function run(n, opts = {}) {
         case 'oldhag': once(k, () => act({ type: 'hag', target: pick(others).uid })); break;
         case 'girl': once(k, () => act({ type: 'peek' })); break;
         case 'assassin': once(k, () => act({ type: 'assassin', target: pick(others).uid })); break;
-        case 'detective': once(k, () => { const t = others.sort(() => Math.random() - 0.5).slice(0, 2); if (t.length === 2) act({ type: 'detective', a: t[0].uid, b: t[1].uid }); }); break;
+        case 'gen': once(k + me.act.step, () => act(me.act.pick ? { type: 'gact', target: pick(others).uid } : { type: 'gact' })); break;
         case 'hunter': once(k, () => act({ type: 'hunter', target: pick(others).uid })); break;
         case 'discuss': once(k, () => { act({ type: 'accuse', target: pick(others).uid, kind: 'lie', reason: 'noi doi mau thuan' }); if (Math.random() < 0.4) act({ type: 'ready' }); }); break;
         case 'defense': once(k, () => act({ type: 'enddefense' })); break;

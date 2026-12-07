@@ -7,6 +7,13 @@
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Ma Sói Online – chơi cùng bạn bè, có voice chat, quản trò tự động">
 <title>Ma Sói Online</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ma Sói">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -27,6 +34,7 @@
 </svg>
 
 <!-- ================= TRANG CHỦ ================= -->
+<div class="stars" aria-hidden="true"></div><div class="moonbg" aria-hidden="true"></div>
 <section id="home" class="screen">
   <div class="home-wrap">
     <div class="hero">
@@ -49,6 +57,7 @@
         </div>
         <div class="two">
           <button id="btnCreate" class="btn">➕ Tạo phòng riêng</button>
+          <button id="btnInstall" class="btn">📲 Cài app về máy</button>
           <button id="btnQuick" class="btn">⚡ Chơi nhanh</button>
         </div>
         <p id="homeErr" class="err" role="alert"></p>

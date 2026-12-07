@@ -14,6 +14,27 @@ const ROLES = {
   witch:    { name: 'Phù thủy', emoji: '🧪', team: 'Phe Dân làng', desc: 'Bạn có 1 bình cứu và 1 bình độc, mỗi bình chỉ dùng một lần cả ván. Mỗi đêm bạn biết ai bị Sói cắn.' },
   cupid:    { name: 'Cupid',    emoji: '💘', team: 'Phe Dân làng', desc: 'Đêm đầu tiên, chọn hai người trở thành đôi tình nhân: một người chết thì người kia chết theo. Nếu đôi tình nhân khác phe sống sót đến cuối, họ cùng thắng.' },
   elder:    { name: 'Già làng', emoji: '👴', team: 'Phe Dân làng', desc: 'Bạn sống sót qua lần đầu bị Ma Sói cắn (không ai biết). Lần thứ hai thì không may mắn nữa. Hãy dùng sự từng trải để dẫn dắt làng.' },
+  wolfboss: { name: 'Sói Trùm', emoji: '👑', team: 'Phe Ma Sói', desc: 'Thức dậy cùng Ma Sói. Chừng nào Sói Trùm còn sống, mỗi đêm bầy sói cắn được HAI người (nạn nhân thứ hai do hệ thống chọn ngẫu nhiên).' },
+  alpha: { name: 'Sói đầu đàn', emoji: '🐺', team: 'Phe Ma Sói', desc: 'Một lần trong ván, sau khi một con Sói khác đã chết, đêm sau bạn có thể bấm nút để biến nạn nhân của bầy thành Sói thay vì giết họ.' },
+  lonewolf: { name: 'Sói cô đơn', emoji: '🌑', team: 'Chơi một mình', desc: 'Thức dậy cùng bầy Sói nhưng bạn chỉ thắng nếu là người cuối cùng còn sống (hoặc chỉ còn lại bầy Sói với nhau).' },
+  vegwolf: { name: 'Sói ăn chay', emoji: '🥦', team: 'Phe Ma Sói', desc: 'Thức dậy cùng bầy. Nếu bạn là con Sói cuối cùng còn sống, bạn không giết ai nữa.' },
+  traitor: { name: 'Kẻ phản bội', emoji: '🗝️', team: 'Phe Ma Sói', desc: 'Biết Sói là ai, nghe và nói trong bầy, giúp Sói thắng. Nhưng Tiên tri soi bạn vẫn thấy là Dân làng.' },
+  tough: { name: 'Người cứng cỏi', emoji: '💪', team: 'Phe Dân làng', desc: 'Nếu bị Sói cắn, bạn không chết ngay mà sẽ chết vào đêm hôm sau.' },
+  sick: { name: 'Người bệnh', emoji: '🤒', team: 'Phe Dân làng', desc: 'Nếu bạn bị Sói cắn, bầy Sói bị ốm và không thể cắn ai vào đêm tiếp theo.' },
+  admirer: { name: 'Kẻ si tình', emoji: '😍', team: 'Phe Dân làng', desc: 'Đêm đầu tiên, bạn biết ngay ai là Tiên tri.' },
+  twin: { name: 'Sinh đôi', emoji: '👯', team: 'Phe Dân làng', desc: 'Đêm đầu tiên, bạn biết ai là người sinh đôi còn lại. Hai bạn tin tưởng nhau tuyệt đối.' },
+  mystic: { name: 'Nhà tiên tri bí ẩn', emoji: '🔭', team: 'Phe Dân làng', desc: 'Mỗi đêm chọn một người và biết vai trò thực sự của họ.' },
+  aura: { name: 'Tiên tri hào quang', emoji: '✨', team: 'Phe Dân làng', desc: 'Mỗi đêm dò một người để biết họ có chức năng đặc biệt hay không (không phải Dân thường hay Sói thường).' },
+  apprentice: { name: 'Tiên tri tập sự', emoji: '🎓', team: 'Phe Dân làng', desc: 'Nếu Tiên tri chết, bạn lập tức trở thành Tiên tri.' },
+  pacifist: { name: 'Người yêu hòa bình', emoji: '☮️', team: 'Phe Dân làng', desc: 'Lá phiếu của bạn luôn là "bỏ qua", để mọi người được sống.' },
+  prince: { name: 'Hoàng tử', emoji: '🤴', team: 'Phe Dân làng', desc: 'Bạn không thể bị treo cổ. Khi làng bỏ phiếu treo bạn, vai của bạn được lật ra và bạn thoát chết.' },
+  cultleader: { name: 'Trưởng giáo phái', emoji: '🕯️', team: 'Phe thứ ba – Giáo phái', desc: 'Mỗi đêm kéo thêm một người vào Giáo phái. Bạn thắng khi mọi người còn sống đều thuộc Giáo phái.' },
+  enchanter: { name: 'Người phù phép', emoji: '🪄', team: 'Phe Dân làng', desc: 'Mỗi đêm chọn một người bị câm: ngày hôm sau họ không được nói.' },
+  huntress: { name: 'Nữ thợ săn', emoji: '🏹', team: 'Phe Dân làng', desc: 'Mỗi đêm bạn có thể chọn bắn chết một người. Hãy cẩn thận kẻo bắn nhầm dân!' },
+  priest: { name: 'Thầy tu', emoji: '⛪', team: 'Phe Dân làng', desc: 'Một đêm trong ván, chọn một người để được sức mạnh của Chúa che chở: tránh mọi cú tấn công đêm đó.' },
+  mother: { name: 'Mẹ trẻ', emoji: '🤱', team: 'Phe Dân làng', desc: 'Đêm đầu tiên chọn một người. Nếu bạn chết, người đó cũng chết theo.' },
+  clone: { name: 'Nhân bản', emoji: '🧬', team: 'Phe Dân làng', desc: 'Đêm đầu tiên chọn một người. Khi người đó chết, bạn bí mật nhận chức năng của họ.' },
+  rabble: { name: 'Kẻ phá rối', emoji: '🎪', team: 'Phe Dân làng', desc: 'Một đêm bất kỳ, bạn gây rối: ngày hôm sau làng phải bỏ phiếu treo cổ HAI lần.' },
   wolfseer: { name: 'Pháp sư Sói', emoji: '🔮', team: 'Phe Ma Sói', desc: 'Bạn là Sói, và mỗi đêm có thể soi một người để biết người đó có phải TIÊN TRI không. Hãy diệt Tiên tri trước!' },
   lycan:    { name: 'Người Hóa Sói', emoji: '🐾', team: 'Phe Dân làng', desc: 'Bạn là dân thường nhưng nhìn bề ngoài lại giống Sói: Tiên tri soi bạn sẽ thấy "Ma Sói"! Hãy lên tiếng bảo vệ mình.' },
   mayor:    { name: 'Thị trưởng', emoji: '🎖️', team: 'Phe Dân làng', desc: 'Lá phiếu của bạn tính bằng 2 phiếu khi treo cổ. Dùng quyền lực cho khôn ngoan!' },
@@ -23,10 +44,11 @@ const ROLES = {
   assassin: { name: 'Sát thủ',  emoji: '🗡️', team: 'Phe thứ ba – chơi một mình', desc: 'Mỗi đêm bạn thủ tiêu một người. Bạn thắng khi là người sống sót cuối cùng (hoặc chỉ còn bạn với 1 người dân, không còn Sói). Cả Sói lẫn Dân đều là kẻ thù.' },
   fool:     { name: 'Kẻ ngốc',  emoji: '🤪', team: 'Phe Dân làng', desc: 'Nếu làng treo cổ bạn, bạn không chết (làng nhận ra bạn ngốc), nhưng từ đó bạn mất quyền bỏ phiếu. Hãy dùng điều này để lấy lòng tin!' },
   cursed:   { name: 'Người nguyền', emoji: '🎭', team: 'Phe Dân làng (có thể đổi phe)', desc: 'Bạn là dân thường. Nhưng nếu Sói cắn bạn, bạn không chết mà biến thành Ma Sói và đổi sang phe Sói!' },
-  detective:{ name: 'Thám tử',  emoji: '🕵️', team: 'Phe Dân làng', desc: 'Mỗi đêm chọn 2 người, bạn biết họ CÙNG phe hay KHÁC phe (Sói / Dân / phe thứ ba). Không biết cụ thể vai gì.' },
+  detective:{ name: 'Thám tử',  emoji: '🕵️', team: 'Phe Dân làng', desc: 'Một đêm trong ván, bạn chọn 1 người và biết người đó hoặc 2 người ngồi cạnh có Ma Sói hay không.' },
   tanner:   { name: 'Kẻ chán đời', emoji: '🤡', team: 'Phe thứ ba – chơi một mình', desc: 'Bạn chán đời và muốn bị làng TREO CỔ. Nếu bạn bị bỏ phiếu treo cổ, bạn thắng ngay và mọi người khác thua! Hãy tỏ ra đáng ngờ… nhưng đừng lộ liễu quá.' },
 };
-const IW = (r) => r === 'wolf' || r === 'wolfcub' || r === 'wolfseer';
+const IW = (r) => ['wolf', 'wolfcub', 'wolfseer', 'wolfboss', 'alpha', 'lonewolf', 'vegwolf'].includes(r);
+const IWS = (r) => IW(r) || r === 'traitor';
 const EMO = M.EMOTES, EVK = M.EV_KINDS;
 const CH = { all: 'cả làng', wolves: 'bầy sói 🐺', dead: 'cõi âm 💀' };
 
@@ -300,7 +322,7 @@ function view() {
   const pub = S.pub; if (!pub) return null;
   const pr = S.priv || {}, roles = pr.roles || {};
   const players = Object.values(pub.players || {}).sort((a, b) => a.i - b.i).map((p) => ({ ...p, role: p.role || roles[p.uid] || '' }));
-  const me = { uid: Net.uid, role: pr.role || '', alive: pr.alive !== false, lover: pr.lover || '', loverName: pr.loverName || '', seerLog: toArr(pr.seerLog), peekLog: toArr(pr.peekLog), wsLog: toArr(pr.wsLog), detLog: toArr(pr.detLog), noVote: !!pr.noVote, act: pr.act || null };
+  const me = { uid: Net.uid, role: pr.role || '', alive: pr.alive !== false, lover: pr.lover || '', loverName: pr.loverName || '', seerLog: toArr(pr.seerLog), peekLog: toArr(pr.peekLog), notes: toArr(pr.notes), cult: !!pr.cult, wsLog: toArr(pr.wsLog), detLog: toArr(pr.detLog), noVote: !!pr.noVote, act: pr.act || null };
   return { pub, players, me, speak: pr.speak || 'all', candidates: toArr(pub.candidates), deadline: pub.phase === 'night' ? (pr.deadline || 0) : (pub.deadline || 0), tally: pub.tally || {}, votes: pub.votes || {}, host: pub.hostUid === Net.uid, byId: Object.fromEntries(players.map((p) => [p.uid, p])) };
 }
 
@@ -321,8 +343,9 @@ function render() {
   if (v.me.seerLog.length > S.seerSeen) { for (let i = S.seerSeen; i < v.me.seerLog.length; i++) { const r = v.me.seerLog[i]; addSys(`🔮 Đêm ${r.day}: ${r.name} ${r.isWolf ? 'LÀ MA SÓI!' : 'không phải Sói'}`, 'night'); } S.seerSeen = v.me.seerLog.length; }
   if (v.me.peekLog.length > (S.peekSeen || 0)) { for (let i = S.peekSeen || 0; i < v.me.peekLog.length; i++) { const r = v.me.peekLog[i]; addSys(`👧 Đêm ${r.day}: ${r.name ? r.name + ' LÀ MA SÓI!' : 'bạn không nhìn rõ ai'}`, 'night'); } S.peekSeen = v.me.peekLog.length; }
   if ((v.me.wsLog || []).length > (S.wsSeen || 0)) { for (let i = S.wsSeen || 0; i < v.me.wsLog.length; i++) { const r = v.me.wsLog[i]; addSys(`🔮 Đêm ${r.day}: ${r.name} ${r.isSeer ? 'LÀ TIÊN TRI!' : 'không phải Tiên tri'}`, 'night'); } S.wsSeen = v.me.wsLog.length; }
+  if ((v.me.notes || []).length > (S.noteSeen || 0)) { for (let i = S.noteSeen || 0; i < v.me.notes.length; i++) addSys(v.me.notes[i].text, 'night'); S.noteSeen = v.me.notes.length; }
   if (v.me.detLog.length > (S.detSeen || 0)) { for (let i = S.detSeen || 0; i < v.me.detLog.length; i++) { const r = v.me.detLog[i]; addSys(`🕵️ Đêm ${r.day}: ${r.a} & ${r.b} – ${r.same ? 'CÙNG phe' : 'KHÁC phe'}`, 'night'); } S.detSeen = v.me.detLog.length; }
-  if (pub.phase === 'lobby') { S.seerSeen = 0; S.peekSeen = 0; S.detSeen = 0; S.wsSeen = 0; S.revealShown = false; }
+  if (pub.phase === 'lobby') { S.seerSeen = 0; S.peekSeen = 0; S.detSeen = 0; S.wsSeen = 0; S.noteSeen = 0; S.revealShown = false; }
   const pk = [pub.phase, pub.step, pub.day, pub.speakerId, v.me.act && v.me.act.kind].join('|');
   if (pk !== S.pickKey) { S.pickKey = pk; S.pick = []; S.witchMode = null; }
   if (pub.phase === 'intro' && !S.revealShown && v.me.role) { S.revealShown = true; showRoleCard(v, true); }
@@ -367,6 +390,7 @@ function renderPrompt(v) {
   else if (k === 'girl') html = a.done ? (a.last ? `Bạn thấy <b>${esc(a.last)}</b> là Sói 🐺` : 'Bạn không nhìn rõ ai…') : 'Sói đang thức. Bạn có dám <b>nhìn trộm</b> không? (25% bị phát hiện) 👧';
   else if (k === 'assassin') html = a.done ? 'Bạn đã chọn mục tiêu 🗡️' : 'Chọn một người để <b>thủ tiêu</b> 🗡️';
   else if (k === 'detective') html = a.done ? 'Bạn đã so sánh xong. Hãy ghi nhớ!' : `Chọn <b>2 người</b> để so sánh phe 🕵️ (${S.pick.length}/2)`;
+  else if (k === 'gen') html = a.done ? 'Đã xong lượt của bạn ✅' : esc(a.prompt) + (a.pick ? ' 👆' : '');
   else if (k === 'wolfseer') html = a.done ? 'Bạn đã soi xong 🔮' : 'Chọn một người để soi xem có phải <b>Tiên tri</b> không 🔮';
   else if (k === 'oldhag') html = a.done ? 'Đã chọn người bị đuổi 🧹' : 'Chọn người sẽ bị <b>đuổi khỏi buổi họp</b> ngày mai 🧹';
   else if (k === 'novote') html = 'Bạn là Kẻ ngốc nên đã mất quyền bỏ phiếu 🤪';
@@ -399,7 +423,9 @@ function renderLobby(v) {
   const key = JSON.stringify([v.players.length, v.host, p.settings, p.public]);
   if (key === S.lobbyKey) return;
   S.lobbyKey = key;
-  const st = p.settings, roleTog = M.SPECIAL_ORDER.map((r) => `<button class="tog ${st.roles[r] ? 'on' : ''}" data-role="${r}" ${v.host ? '' : 'disabled'}>${ROLES[r].emoji} ${ROLES[r].name}</button>`).join('');
+  const st = p.settings, tg = (r) => `<button class="tog ${st.roles[r] ? 'on' : ''}" data-role="${r}" ${v.host ? '' : 'disabled'}>${ROLES[r].emoji} ${ROLES[r].name}</button>`,
+    grp = (title, f) => `<div class="grp">${title}</div><div class="togs">${M.SPECIAL_ORDER.filter((r) => f(M.ROLES[r].team)).map(tg).join('')}</div>`,
+    roleTog = (v.host ? `<div class="togs"><button class="btn small" data-preset="all">✅ Bật tất cả</button><button class="btn small" data-preset="none">⬜ Tắt tất cả</button><button class="btn small" data-preset="default">↺ Mặc định</button></div>` : '') + grp('🏘️ Phe Dân làng', (t) => t === 'village') + grp('🐺 Phe Ma Sói', (t) => t === 'wolf') + grp('🎭 Phe thứ ba', (t) => !['village', 'wolf'].includes(t));
   el.innerHTML = `
     <div class="idrow"><div><div class="idlabel">ID phòng – gửi cho bạn bè</div><div class="bigid">${esc(p.code)}</div></div>
       <div class="btns"><button class="btn small primary" id="btnCopyId">Chép ID</button><button class="btn small" id="btnCopyLink">Chép link</button></div></div>
@@ -428,6 +454,7 @@ $('#lobby').addEventListener('click', (e) => {
   if (b.id === 'btnCopyId') copyText(p.code, 'Đã chép ID phòng ' + p.code);
   else if (b.id === 'btnCopyLink') copyText(`${location.origin}${location.pathname}?room=${p.code}`, 'Đã chép link phòng!');
   else if (b.id === 'btnStart') { unlock(); send({ type: 'start' }); }
+  else if (b.dataset.preset) send({ type: 'settings', settings: { rolesPreset: b.dataset.preset } });
   else if (b.dataset.role) send({ type: 'settings', settings: { roles: { [b.dataset.role]: !p.settings.roles[b.dataset.role] } } });
   else if (b.dataset.opt) send({ type: 'settings', settings: { [b.dataset.opt]: !p.settings[b.dataset.opt] } });
 });
@@ -442,7 +469,7 @@ function pickable(v, p) {
     case 'wolf': return p.alive && !IW(p.role);
     case 'assassin': return p.alive && p.uid !== Net.uid && !a.done;
     case 'wolfseer': case 'oldhag': return p.alive && p.uid !== Net.uid && !a.done;
-    case 'detective': return p.alive && !a.done;
+    case 'gen': return !!a.pick && p.alive && p.uid !== Net.uid && !a.done;
     case 'seer': return p.alive && p.uid !== Net.uid && !a.done;
     case 'hunter': case 'discuss': return p.alive && p.uid !== Net.uid;
     case 'vote': return v.candidates.includes(p.uid);
@@ -513,7 +540,7 @@ function renderOver(v) {
   const key = p.gameId + v.host;
   if (key === S.overKey) return;
   S.overKey = key; el.hidden = false;
-  const title = { village: '🏆 Dân làng thắng!', wolf: '🐺 Ma Sói thắng!', lovers: '💘 Đôi tình nhân thắng!', tanner: '🤡 Kẻ chán đời thắng!', assassin: '🗡️ Sát thủ thắng!', draw: '🤝 Hòa – tất cả gục ngã' }[p.winner] || 'Kết thúc';
+  const title = { village: '🏆 Dân làng thắng!', wolf: '🐺 Ma Sói thắng!', lovers: '💘 Đôi tình nhân thắng!', tanner: '🤡 Kẻ chán đời thắng!', assassin: '🗡️ Sát thủ thắng!', lonewolf: '🌑 Sói cô đơn thắng!', cult: '🕯️ Giáo phái thắng!', draw: '🤝 Hòa – tất cả gục ngã' }[p.winner] || 'Kết thúc';
   el.innerHTML = `<p class="winner">${title}</p><p class="note">Tất cả vai trò đã được lật. Cảm ơn mọi người đã chơi!</p>
     ${v.host ? '<button class="btn primary" id="btnAgain" style="width:100%;margin-top:8px">Chơi ván mới</button>' : '<p class="note">Chờ chủ phòng bắt đầu ván mới…</p>'}<div id="overTop"></div>`;
   const b = $('#btnAgain'); if (b) b.onclick = () => send({ type: 'reset' });
@@ -521,8 +548,8 @@ function renderOver(v) {
 async function scoreGame(v) {
   S.scored = v.pub.gameId;
   const w = v.pub.winner, me = v.me;
-  const isW = IW(me.role);
-  const win = w === 'tanner' ? me.role === 'tanner' : w === 'assassin' ? me.role === 'assassin' : w === 'wolf' ? isW : w === 'village' ? (!isW && me.role !== 'assassin' && me.role !== 'tanner') : w === 'draw' ? false : !!me.lover && me.alive;
+  const isW = IWS(me.role);
+  const win = w === 'tanner' ? me.role === 'tanner' : w === 'assassin' ? me.role === 'assassin' : w === 'lonewolf' ? me.role === 'lonewolf' : w === 'cult' ? (me.role === 'cultleader' || v.me.cult) : w === 'wolf' ? isW : w === 'village' ? (!isW && !['assassin', 'tanner', 'lonewolf', 'cultleader'].includes(me.role) && !v.me.cult) : w === 'draw' ? false : !!me.lover && me.alive;
   try { await Net.addScore({ gameId: v.pub.gameId, n: v.players.length, win, alive: me.alive, name }); } catch (e) { console.warn('score', e); }
   setTimeout(async () => { const d = await Net.top().catch(() => null); const t = $('#overTop'); if (d && t) t.innerHTML = `<h2 style="margin-top:14px">🏆 Top tháng ${d.season}</h2><ol class="top">${d.top.slice(0, 5).map((e) => `<li><b>${esc(e.n)}</b> – ${e.p} điểm</li>`).join('')}</ol>`; }, 1200);
 }
@@ -535,8 +562,9 @@ function renderAction(v) {
   if (a) switch (a.kind) {
     case 'cupid': html = a.done ? '<div class="info">💘 Đã se duyên xong!</div>' : btn(S.pick.length === 2 ? `Se duyên ${nm(S.pick[0])} & ${nm(S.pick[1])} 💘` : 'Chọn đủ 2 người', 'cupid', 'primary', S.pick.length !== 2); break;
     case 'guard': html = a.selected ? `<div class="info">🛡️ Bạn bảo vệ ${nm(a.selected)}</div>` : btn(S.pick[0] ? `Bảo vệ ${sel}` : 'Chọn người cần bảo vệ', 'guard', 'primary', !S.pick[0]); break;
-    case 'wolf': html = `<div class="info">${a.mine ? `Bạn chọn cắn <b>${nm(a.mine)}</b>` : 'Chưa chọn nạn nhân'}. Cả bầy đồng ý sẽ chốt sớm.</div>`; break;
+    case 'wolf': html = (a.alpha ? `<div style="margin-bottom:6px">${a.alpha.can ? btn(a.alpha.on ? '✅ Sẽ BIẾN nạn nhân thành Sói (bấm để hủy)' : '🐺 Biến nạn nhân thành Sói (1 lần)', 'alpha', a.alpha.on ? 'danger' : '') : '<span class="note">Sói đầu đàn: chỉ dùng được sau khi có Sói khác chết, 1 lần.</span>'}</div>` : '') + `<div class="info">${a.mine ? `Bạn chọn cắn <b>${nm(a.mine)}</b>` : 'Chưa chọn nạn nhân'}. Cả bầy đồng ý sẽ chốt sớm.</div>`; break;
     case 'girl': html = a.done ? `<div class="info">${a.last ? '👧 Bạn thấy ' + esc(a.last) + ' là Sói!' : '👧 Bạn không nhìn rõ ai'}</div>` : btn('👀 Nhìn trộm bầy Sói', 'peek', 'primary'); break;
+    case 'gen': { const last = (v.me.notes || [])[(v.me.notes || []).length - 1]; html = a.done ? `<div class="info">${last ? esc(last.text) : '✅ Xong'}</div>` : a.pick ? btn(S.pick[0] ? `${a.label}: ${sel}` : 'Chọn một người', 'gact', 'primary', !S.pick[0]) : btn(a.label, 'gact', 'primary'); break; }
     case 'wolfseer': { const last = (v.me.wsLog || [])[(v.me.wsLog || []).length - 1]; html = a.done && last ? `<div class="info">🔮 ${esc(last.name)}: ${last.isSeer ? 'LÀ TIÊN TRI!' : 'không phải Tiên tri'}</div>` : btn(S.pick[0] ? `Soi ${sel}` : 'Chọn người cần soi', 'wseer', 'primary', !S.pick[0]); break; }
     case 'oldhag': html = a.selected ? `<div class="info">🧹 Đuổi: ${nm(a.selected)}</div>` : btn(S.pick[0] ? `Đuổi ${sel}` : 'Chọn người bị đuổi', 'hag', 'primary', !S.pick[0]); break;
     case 'assassin': html = a.selected ? `<div class="info">🗡️ Mục tiêu: ${nm(a.selected)}</div>` : btn(S.pick[0] ? `Thủ tiêu ${sel}` : 'Chọn người cần thủ tiêu', 'assassin', 'danger', !S.pick[0]); break;
@@ -570,6 +598,8 @@ $('#actionBar').addEventListener('click', (e) => {
     case 'guard': send({ type: 'guard', target: f }); break;
     case 'seer': send({ type: 'seer', target: f }); break;
     case 'peek': send({ type: 'peek' }); break;
+    case 'gact': send({ type: 'gact', target: S.pick[0] }); S.pick = []; break;
+    case 'alpha': send({ type: 'alpha' }); break;
     case 'wseer': send({ type: 'wseer', target: f }); break;
     case 'hag': send({ type: 'hag', target: f }); break;
     case 'assassin': send({ type: 'assassin', target: f }); break;
@@ -673,7 +703,9 @@ function renderSheet(first) {
       <div class="diag">${(S.pub ? Object.values(S.pub.players) : []).filter((x) => x.uid !== Net.uid).map((x) => { const st = Voice.states()[x.uid]; return `<div>${esc(x.avatar)} ${esc(x.name)}: ${!x.connected ? '⚫ ngoại tuyến' : st === 'ok' ? '🟢 nghe được' : st === 'bad' ? '🔴 lỗi kết nối' : '🟡 đang kết nối…'}</div>`; }).join('') || '<div>Chưa có ai khác.</div>'}</div>
       <p class="note">Nếu 🔴/🟡 mãi: hai bạn đang ở mạng khác nhau (4G ↔ Wi-Fi). Hãy bấm "Thử nối lại" hoặc xem HUONG_DAN phần TURN.</p>
       <div class="togs"><button class="btn small" id="mRetry">🔁 Thử nối lại mic</button></div>
+      <div class="togs"><button class="btn small primary" id="mInstall">📲 Cài app về máy</button></div>
       <button class="btn danger" id="mLeave">Rời phòng</button>`;
+    $('#mInstall').onclick = installApp;
     $('#mRetry').onclick = () => { S.prevOnline = {}; syncPeers(Net.members); toast('Đang nối lại…'); };
     $('#mCopyId').onclick = () => copyText(p.code, 'Đã chép ID phòng');
     $('#mCopyLink').onclick = () => copyText(`${location.origin}${location.pathname}?room=${p.code}`, 'Đã chép link mời');
@@ -684,8 +716,8 @@ function renderSheet(first) {
 /* ----- thẻ vai trò ----- */
 function showRoleCard(v, auto) {
   const r = ROLES[v.me.role]; if (!r) return;
-  const isWf = IW(v.me.role);
-  const mates = isWf ? v.players.filter((p) => IW(p.role) && p.uid !== Net.uid).map((p) => p.name) : [];
+  const isWf = IWS(v.me.role);
+  const mates = isWf ? v.players.filter((p) => IWS(p.role) && p.uid !== Net.uid).map((p) => p.name) : [];
   const el = $('#reveal'); el.dataset.auto = auto ? '1' : '';
   el.innerHTML = `<div class="rcard ${isWf ? 'wolf' : ''}"><div class="team">${r.team}</div><div class="big">${r.emoji}</div><h3>${r.name}</h3><p>${r.desc}</p>${mates.length ? `<p><b>Đồng bọn:</b> ${esc(mates.join(', '))}</p>` : ''}${v.me.loverName ? `<p>💘 Người yêu: <b>${esc(v.me.loverName)}</b></p>` : ''}<button class="btn primary" id="btnOk" style="width:100%;margin-top:8px">Đã hiểu</button></div>`;
   el.hidden = false; $('#btnOk').onclick = hideRoleCard;
@@ -729,3 +761,19 @@ addEventListener('pointerdown', () => { if (S.inRoom) { Sfx.resume(); Voice.unlo
 /* ----- danh sách vai trò ở trang chủ ----- */
 (() => { const g = $('#rolesGrid'); if (!g) return; const order = ['wolf', 'wolfcub', 'wolfseer', 'villager', ...M.SPECIAL_ORDER.filter((r) => r !== 'wolfcub' && r !== 'wolfseer')];
   g.innerHTML = order.map((r) => { const x = ROLES[r]; return `<div class="rg ${IW(r) ? 'wolf' : ''}"><b>${x.emoji} ${x.name}</b><span>${x.desc}</span></div>`; }).join(''); })();
+
+
+/* ----- Cài app (PWA) ----- */
+let deferredInstall = null;
+{ const b = document.getElementById('btnInstall'); if (b) b.onclick = () => installApp(); }
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; });
+window.addEventListener('appinstalled', () => { deferredInstall = null; toast('Đã cài app 🎉'); });
+async function installApp() {
+  if (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone) return toast('Bạn đang dùng app rồi 👍');
+  if (deferredInstall) { deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) {} deferredInstall = null; return; }
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/.test(ua)) alert('iPhone/iPad: mở bằng Safari → bấm nút Chia sẻ (ô vuông có mũi tên lên) → kéo xuống chọn "Thêm vào MH chính" → Thêm.');
+  else if (/Android/.test(ua)) alert('Android: bấm dấu ⋮ của trình duyệt → "Cài đặt ứng dụng" hoặc "Thêm vào màn hình chính".');
+  else alert('Máy tính: trên Chrome/Edge bấm biểu tượng cài đặt ở bên phải thanh địa chỉ (hoặc ⋮ → Truyền, lưu và chia sẻ → Cài đặt Ma Sói). Safari Mac: Tệp → Thêm vào Dock.');
+}
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.MASOI_MOCK) navigator.serviceWorker.register('sw.js').catch(() => {});
