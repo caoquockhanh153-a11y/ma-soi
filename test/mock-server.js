@@ -5,7 +5,7 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const PUBLIC = path.join(__dirname, '..', 'public');
 let T = {};
 const clients = new Map();
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.mp3': 'audio/mpeg', '.webmanifest': 'application/manifest+json' };
 
 const parts = (p) => String(p).split('/').filter(Boolean);
 function getAt(p) { let n = T; for (const k of parts(p)) { if (n == null || typeof n !== 'object') return null; n = n[k]; } return n === undefined ? null : n; }

@@ -350,3 +350,88 @@ body[data-theme='day'] .moonbg, body[data-theme='vote'] .moonbg { opacity: .15; 
 @keyframes cardIn { from { transform: rotateY(90deg) scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .stars, .moonbg, .rcard, .rcard .big { animation: none; } }
 @media (display-mode: standalone) { body { padding-top: env(safe-area-inset-top); } }
+
+/* ===== V11: bối cảnh làng đêm trăng + bố cục NGANG ===== */
+body::before { content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none; background: url('scene.svg') center bottom / cover no-repeat; opacity: .42; transition: opacity .8s; }
+body:has(#home:not([hidden]))::before { opacity: 1; }
+body:has(#home:not([hidden])) .stars, body:has(#home:not([hidden])) .moonbg { display: none; }
+.hero h1 .r { background: linear-gradient(180deg, #ff7a6b, #c1121f 70%, #7a0a14); -webkit-background-clip: text; background-clip: text; color: transparent; font-style: italic; }
+.hero h1 .w { background: linear-gradient(180deg, #fff, #f1e4d3 70%, #cdb89f); -webkit-background-clip: text; background-clip: text; color: transparent; font-style: italic; }
+.hero h1 { filter: drop-shadow(0 4px 0 rgba(0, 0, 0, .45)) drop-shadow(0 0 22px rgba(255, 60, 70, .35)); -webkit-text-stroke: 0; }
+.hero .tag { font-family: var(--display); font-size: 19px; color: #ffd9c9; margin: 2px 0 0; }
+.hero .tag i { display: inline-block; padding: 0 34px; position: relative; }
+.hero .tag i::before, .hero .tag i::after { content: ''; position: absolute; top: 50%; width: 24px; height: 2px; background: linear-gradient(90deg, transparent, #ff4b5c); }
+.hero .tag i::before { left: 0; } .hero .tag i::after { right: 0; transform: scaleX(-1); }
+.hero .tag2 { margin: 2px 0 10px; font-size: 13px; color: var(--muted); }
+#btnJoin, #btnCreate { background: linear-gradient(180deg, #ff4b4b, #b3101c 62%, #8a0c16); color: #fff; border: 1.5px solid #ff9a8a; box-shadow: 0 6px 22px rgba(255, 40, 50, .45), inset 0 1px 0 rgba(255, 255, 255, .35); text-shadow: 0 2px 0 rgba(0, 0, 0, .35); font-family: var(--display); letter-spacing: .02em; }
+#btnJoin:active, #btnCreate:active { transform: scale(.97); }
+
+@media (min-width: 900px) and (orientation: landscape) {
+  /* --- Trang chủ: 3 cột (vai trò | tiêu đề + vào phòng | xếp hạng) --- */
+  #home { min-height: 100dvh; display: grid; place-items: center; padding: 14px 24px; }
+  .home-wrap { width: min(1380px, 100%); grid-template-columns: 300px minmax(420px, 1fr) 300px; align-items: center; gap: 22px; margin: 0; }
+  .side { display: contents; }
+  .side > .card:nth-child(1) { grid-column: 3; grid-row: 1; align-self: center; max-height: 78dvh; overflow: auto; }
+  .side > .card:nth-child(2) { grid-column: 1; grid-row: 1; align-self: center; max-height: 78dvh; overflow: auto; }
+  .hero { grid-column: 2; grid-row: 1; }
+  .hero h1 { font-size: clamp(76px, 11vw, 132px); }
+  .moon-hero { display: none; }
+  .hero .card { background: rgba(10, 8, 36, .62); backdrop-filter: blur(8px); max-width: 560px; margin: 14px auto 0; }
+  .roles-grid { grid-template-columns: 1fr 1fr; gap: 7px; max-height: none; }
+  .rg { padding: 7px 9px; } .rg span { display: none; } .rg b { font-size: 14px; }
+  .side > .card h2 { font-size: 18px; margin-top: 0; }
+
+  /* --- Trong phòng/ván: chat bên trái, bàn chơi ở giữa, thanh công cụ ở dưới --- */
+  #game { display: grid; grid-template-columns: minmax(300px, 26vw) 1fr; grid-template-rows: auto auto 1fr auto auto; grid-template-areas: 'top top' 'voice voice' 'feed scroll' 'feed action' 'dock dock'; column-gap: 14px; }
+  #top-bar { grid-area: top; } .voice-line { grid-area: voice; }
+  #scroll { grid-area: scroll; padding: 4px 14px 8px 0; }
+  #feed { grid-area: feed; height: auto; margin: 0 0 10px 12px; }
+  #actionBar { grid-area: action; padding-right: 14px; }
+  .action-bar { grid-area: action; }
+  .dock { grid-area: dock; grid-template-columns: repeat(5, minmax(90px, 120px)); justify-content: center; gap: 10px; background: linear-gradient(180deg, rgba(10, 12, 36, .6), rgba(4, 5, 20, .88)); }
+  .players { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+  .tile .av { transform: scale(1.1); }
+  .lobby { max-width: 760px; margin-left: auto; margin-right: auto; background: rgba(10, 8, 36, .66); backdrop-filter: blur(8px); }
+  body:has(#chatIn:focus) #feed { height: auto; }
+  body:has(#chatIn:focus) .dock, body:has(#chatIn:focus) .action-bar { display: grid; }
+  body::before { opacity: .55; }
+}
+
+@media (min-width: 900px) and (orientation: landscape) {
+  body:has(#home:not([hidden])) #sky, body:has(#home:not([hidden])) #village { display: none; }
+  #home { place-items: end center; padding-bottom: 18px; }
+  .home-wrap { align-items: end; }
+  .side > .card { align-self: end !important; max-height: 62dvh !important; }
+  .hero { align-self: end; }
+  .hero h1 { font-size: clamp(70px, 9.5vw, 118px); margin-top: 0; }
+  .hero .tag { font-size: 20px; }
+  .hero .card { padding: 12px 14px; max-width: 600px; }
+  .hero .card > label { display: none; }
+  .hero .card #name { margin-bottom: 8px; }
+  .hero .card .join-box { padding: 8px 10px; margin: 0 0 8px; }
+  .hero .card .join-box label { display: none; }
+  .hero .card .join-row input { width: 74px; }
+  #roomPreview:empty { display: none; }
+  .hero .card .two { grid-template-columns: repeat(3, 1fr); }
+  .hero .card .two .btn { padding: 11px 6px; font-size: 14px; }
+  .hero .card .hint { display: none; }
+  .hero .card .err:empty { display: none; }
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  #game { max-width: none; margin: 0; padding: 0 12px; }
+  #sky, #village { display: none; }
+  .players { padding-right: 4px; }
+}
+@media (min-width: 900px) and (orientation: landscape) { .players { grid-template-columns: repeat(auto-fit, minmax(128px, 150px)); justify-content: center; } }
+@media not all and (min-width: 900px) and (orientation: landscape) {
+  .moon-hero { display: none; }
+  body:has(#home:not([hidden])) #sky, body:has(#home:not([hidden])) #village { display: none; }
+  body::before { background-position: 50% 0; }
+  .hero { padding-top: 12dvh; }
+  .hero .tag { font-size: 17px; text-shadow: 0 2px 8px #000; }
+  .hero .tag2 { text-shadow: 0 2px 8px #000; color: #e7dcff; }
+}
+@media not all and (min-width: 900px) and (orientation: landscape) {
+  body::before { background-size: auto 62dvh; background-position: 50% 0; }
+  .hero { padding-top: 27dvh; }
+}
