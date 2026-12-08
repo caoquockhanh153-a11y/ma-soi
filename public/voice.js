@@ -46,12 +46,18 @@ const Voice = (() => {
   let turnLoaded = false;
   async function loadTurn() {
     if (turnLoaded) return; turnLoaded = true;
+    try { // TURN của Cloudflare qua máy chủ của mình (nếu đã cài trên Render)
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 5000);
+      const r = await fetch('/api/ice', { signal: ctl.signal, cache: 'no-store' }); clearTimeout(tm);
+      const cf = r.ok ? await r.json() : [];
+      if (Array.isArray(cf) && cf.length) iceServers = cf.concat(iceServers.filter((x) => !/openrelay/.test(JSON.stringify(x))));
+    } catch (e) { /* không có Cloudflare thì dùng cái khác */ }
     const t = window.TURN;   // cách mới: dán tên đăng nhập + mật khẩu từ Metered
     if (t && t.username && t.credential) {
-      iceServers = [
+      iceServers = iceServers.filter((x) => !/openrelay/.test(JSON.stringify(x))).concat([
         { urls: 'stun:stun.relay.metered.ca:80' },
         { urls: ['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp', 'turn:global.relay.metered.ca:443', 'turns:global.relay.metered.ca:443?transport=tcp'], username: t.username, credential: t.credential },
-      ].concat(iceServers.filter((x) => !/openrelay/.test(JSON.stringify(x))));
+      ]);
       return;
     }
     const m = window.METERED;
