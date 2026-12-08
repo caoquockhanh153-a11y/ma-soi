@@ -1,8 +1,13 @@
 {
-  "name": "ma-soi-firebase",
-  "version": "2.0.0",
-  "description": "Ma Sói Online – Firebase, voice chat, quản trò tự động",
-  "scripts": { "start": "node server.js", "test": "node test/engine.test.js" },
-  "engines": { "node": ">=18" },
+  "name": "ma-soi-legends",
+  "version": "14.0.0",
+  "description": "Ma Sói Legends – bản hợp nhất: 40 vai, máy chủ chạy luật, mic luôn mở, voice TURN Metered, ví vàng/kim cương",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/engine.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "license": "MIT"
 }

@@ -23,7 +23,6 @@
   (function () { var q = new URLSearchParams(location.search);
     if (location.hostname === 'localhost' && q.get('mock')) { window.MASOI_MOCK = true; window.MASOI_SPEED = +q.get('speed') || 1; window.MASOI_MIN = +q.get('min') || 4; window.MASOI_BOARDMIN = +q.get('bmin') || 6; window.MASOI_AUTOMIN = +q.get('auto') || 6; } })();
 </script>
-<script src="firebase-config.js"></script>
 <script src="ice-config.js"></script>
 <script src="engine.js"></script>
 </head>

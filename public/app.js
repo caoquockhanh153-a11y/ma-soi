@@ -1,5 +1,5 @@
 /* ====================================================================
-   APP – giao diện Ma Sói (Firebase)
+   APP – giao diện Ma Sói (V14 – máy chủ chạy luật chơi)
    ==================================================================== */
 import { Net } from './net.js';
 
@@ -112,7 +112,7 @@ const send = (msg) => Net.action(msg).catch(() => toast('Mất kết nối, th�
 /* ====================================================================
    TRANG CHỦ
    ==================================================================== */
-const cfgOk = () => { const c = window.FIREBASE_CONFIG || {}; return !!window.MASOI_MOCK || (c.apiKey && !/DÁN/.test(c.apiKey) && c.databaseURL && !/DÁN/.test(c.databaseURL)); };
+const cfgOk = () => true;
 let ready = false;
 (async function boot() {
   if (!cfgOk()) {
@@ -122,7 +122,7 @@ let ready = false;
     return;
   }
   try {
-    await Net.init(window.FIREBASE_CONFIG);
+    await Net.init();
     ready = true;
     loadTop();
     refreshWallet();
@@ -140,7 +140,7 @@ let ready = false;
   } catch (e) {
     console.error(e);
     const code = e && e.code || '';
-    $('#homeErr').textContent = code === 'auth/operation-not-allowed' ? 'Chưa bật Anonymous trong Firebase Authentication (bước 2).' : code === 'auth/unauthorized-domain' ? 'Tên miền này chưa được cho phép: thêm vào Authentication → Settings → Authorized domains.' : 'Không kết nối được Firebase. Kiểm tra lại firebase-config.js. (' + (code || e.message) + ')';
+    $('#homeErr').textContent = 'Không kết nối được máy chủ. Hãy tải lại trang. (' + (code || e.message) + ')';
   }
 })();
 
@@ -175,7 +175,7 @@ async function wcall(fn, body) { const r = await Net.api(fn, body); if (r.ok) { 
 async function renderWalletSheet(first) {
   const c = $('#sheetContent'), k = S.sheet, ver = k + S.wv;
   if (!first && S.wrKey === ver) return; S.wrKey = ver;
-  const off = '<p class="note">Ví chưa được bật trên máy chủ (cần dán khoá FIREBASE_SERVICE_ACCOUNT vào Render – xem hướng dẫn). Các mục này sẽ dùng được sau đó.</p>';
+  const off = '<p class="note">Đang tải ví… nếu lâu quá hãy tải lại trang.</p>';
   if (k === 'shop') {
     $('#sheetTitle').textContent = '🛒 Cửa hàng';
     if (!W) { c.innerHTML = off; return; }
@@ -248,7 +248,7 @@ async function go(kind, forceCode) {
   unlock();
   name = $('#name').value.trim();
   const err = $('#homeErr'); err.textContent = '';
-  if (!ready) { err.textContent = 'Đang kết nối Firebase… thử lại sau giây lát.'; return; }
+  if (!ready) { err.textContent = 'Đang kết nối máy chủ… thử lại sau giây lát.'; return; }
   if (!name) { err.textContent = 'Hãy nhập tên của bạn.'; $('#name').focus(); return; }
   const code = forceCode || $('#code').value.trim().toUpperCase();
   if (kind === 'join' && code.length < 4) { err.textContent = 'Hãy nhập ID phòng (4 ký tự) mà bạn bè gửi.'; $('#code').focus(); return; }
@@ -311,7 +311,7 @@ function wireNet() {
   h.chat = (m) => { if (m.from === Net.uid) return; addMsg(m); Sfx.play('pop'); };
   h.kicked = () => { alert('Bạn không còn ở trong phòng này.'); leave(true); };
   h.hostChange = (isHost) => { if (isHost) toast('Bạn đang là chủ phòng – hãy giữ màn hình sáng nhé.'); };
-  addEventListener('masoi-error', (e) => { if (!wired.warned) { wired.warned = true; toast('Lỗi quyền truy cập Firebase (' + e.detail + '). Kiểm tra lại Rules.'); } });
+  addEventListener('masoi-online', (e) => { if (!e.detail && S.inRoom) toast('⚠️ Mất kết nối – đang tự kết nối lại…'); });
 }
 
 async function leave(skip) {
@@ -450,11 +450,11 @@ function renderTop(v) {
 }
 
 function renderVoiceLine(v) {
-  const others = v.players.filter((p) => p.uid !== Net.uid && p.connected).length;
+  const others = v.players.filter((p) => p.uid !== Net.uid && p.connected && !String(p.uid).startsWith('bot_')).length;
   let left;
   if (!Voice.hasMic) left = '<span class="bad">Không có micro – dùng chat chữ 💬</span>';
   else if (Voice.selfMuted) left = '<span class="bad">🔇 Bạn đang tắt mic</span>';
-  else if (v.speak === 'none') left = '<span class="bad">🤐 Bạn đang im lặng (chưa đến lượt nói)</span>';
+  else if (v.speak === 'none') left = '<span class="bad">🤐 Bạn đang bị cấm nói (bị phù phép câm / bị đuổi khỏi buổi họp)</span>';
   else left = `🎙️ Bạn đang nói với <b>${CH[v.speak]}</b>`;
   if (Voice.blocked) left = '<span class="bad">🔇 Chạm vào màn hình để BẬT TIẾNG nghe mọi người</span>';
   $('#voiceLine').innerHTML = `<span>${left}</span><span>🔊 ${Voice.connectedCount()}/${others}</span>`;
@@ -479,7 +479,7 @@ function renderPrompt(v) {
   else if (k === 'discuss') html = 'Muốn tố cáo ai, phải nêu <b>bằng chứng + lý do</b>. Chạm vào người bạn nghi rồi bấm <b>Tố cáo</b>.';
   else if (k === 'defense') html = 'Bạn đang bị tố cáo – <b>bào chữa</b> ngay!';
   else if (k === 'vote') html = a.vote ? `Bạn đã bỏ phiếu: <b>${a.vote === 'skip' ? 'bỏ qua' : nm(a.vote)}</b> (chạm người khác để đổi)` : 'Chạm vào người bạn muốn <b>treo cổ</b> ⚖️';
-  else if (p.phase === 'night') html = v.me.alive ? '😴 Bạn đang ngủ… Im lặng lắng nghe.' : '💀 Bạn đã chết – lặng lẽ theo dõi.';
+  else if (p.phase === 'night') html = v.me.alive ? (v.speak === 'none' ? '😴 Bạn đang ngủ… im lặng lắng nghe.' : '😴 Bạn đang ngủ… (mic vẫn mở – đừng lộ vai nhé!)') : '💀 Bạn đã chết – lặng lẽ theo dõi.';
   else if (p.phase === 'defense') html = `${nm(p.speakerId)} đang bào chữa… hãy lắng nghe.`;
   else if (p.phase === 'reveal' && p.tally) {
     const by = {};
@@ -487,7 +487,7 @@ function renderPrompt(v) {
     html = v.candidates.map((c) => `<b>${nm(c)}</b>: ${v.tally[c] || 0} phiếu${by[c] ? ' (' + esc(by[c].join(', ')) + ')' : ''}`).join('<br>') + `<br>Bỏ qua: ${v.tally.skip || 0}`;
   } else if (p.phase === 'hunter') html = `🏹 ${nm(p.hunterId)} đang ngắm bắn…`;
   else if (p.phase === 'intro') html = 'Ván đấu sắp bắt đầu. Đừng để ai biết vai của bạn!';
-  else if (!v.me.alive && p.phase !== 'lobby' && p.phase !== 'over') html = '💀 Bạn đã chết. Bạn nói chuyện được với những người chết khác.';
+  else if (!v.me.alive && p.phase !== 'lobby' && p.phase !== 'over') html = '💀 Bạn đã chết. ' + (v.pub.settings.ghostVoice ? 'Bạn chỉ nói chuyện được với những người chết khác.' : 'Mic vẫn mở – hãy chơi đẹp, đừng lộ vai cho người sống nhé!');
   el.hidden = !html; el.innerHTML = html;
 }
 
@@ -499,7 +499,7 @@ function renderLobby(v) {
   const el = $('#lobby'), p = v.pub;
   if (p.phase !== 'lobby') { el.hidden = true; S.lobbyKey = ''; return; }
   el.hidden = false;
-  const key = JSON.stringify([v.players.length, v.host, p.settings, p.public]);
+  const key = JSON.stringify([v.players.length, v.host, p.settings, p.public, p.bots]);
   if (key === S.lobbyKey) return;
   S.lobbyKey = key;
   const st = p.settings, tg = (r) => `<button class="tog ${st.roles[r] ? 'on' : ''}" data-role="${r}" ${v.host ? '' : 'disabled'}>${ROLES[r].emoji} ${ROLES[r].name}</button>`,
@@ -518,7 +518,10 @@ function renderLobby(v) {
       ${st.scenario ? '<div class="note">Đang dùng kịch bản mẫu: các nút vai bên dưới sẽ không có tác dụng.</div>' : ''}
       <div class="note">Vai đặc biệt (còn lại là Dân thường)</div><div class="togs">${roleTog}</div>
       <div class="togs"><button class="tog ${st.revealRoles ? 'on' : ''}" data-opt="revealRoles" ${v.host ? '' : 'disabled'}>Lộ vai khi chết</button><button class="tog ${st.deadSeeAll ? 'on' : ''}" data-opt="deadSeeAll" ${v.host ? '' : 'disabled'}>Người chết xem được mọi vai</button></div>
+      <div class="note">🎙️ Micro (mặc định: mic luôn mở cho mọi người, chỉ bị tắt khi bị phù phép câm)</div>
+      <div class="togs"><button class="tog ${st.nightMute ? 'on' : ''}" data-opt="nightMute" ${v.host ? '' : 'disabled'}>🌙 Ban đêm chỉ Sói nghe nhau</button><button class="tog ${st.ghostVoice ? 'on' : ''}" data-opt="ghostVoice" ${v.host ? '' : 'disabled'}>👻 Người chết chỉ nói với người chết</button><button class="tog ${p.public ? 'on' : ''}" data-opt="public" ${v.host ? '' : 'disabled'}>🌍 Phòng công khai (Chơi nhanh)</button></div>
     </details>
+    ${v.host ? `<div class="togs" style="margin-top:10px"><button class="btn small" data-bot="1">🤖 +1 bot</button><button class="btn small" data-bot="5">🤖 +5 bot</button>${(p.bots || []).length ? `<button class="btn small" data-bot="0">✖ Bỏ bot (${p.bots.length})</button>` : ''}</div><p class="note" style="margin:4px 0 0">Bot giúp bạn chơi thử khi chưa đủ người. Bot không được tính để nhận thưởng.</p>` : ''}
     <div style="margin-top:12px">${v.host ? `<button class="btn primary" id="btnStart" style="width:100%" ${v.players.length < p.minPlayers ? 'disabled' : ''}>Bắt đầu ván (${v.players.length} người)</button>` : '<p class="note" style="text-align:center;margin:4px">Đang chờ chủ phòng bắt đầu…</p>'}</div>`;
 }
 let setT = null;
@@ -537,6 +540,8 @@ $('#lobby').addEventListener('click', (e) => {
   else if (b.dataset.pace) send({ type: 'settings', settings: { normal: { discuss: 120, defense: 25, vote: 30, nightStep: 25, wolfStep: 40 }, fast: { discuss: 60, defense: 15, vote: 20, nightStep: 15, wolfStep: 25 }, long: { discuss: 240, defense: 40, vote: 45, nightStep: 35, wolfStep: 60 } }[b.dataset.pace] });
   else if (b.dataset.preset) send({ type: 'settings', settings: { rolesPreset: b.dataset.preset } });
   else if (b.dataset.role) send({ type: 'settings', settings: { roles: { [b.dataset.role]: !p.settings.roles[b.dataset.role] } } });
+  else if (b.dataset.bot) send(+b.dataset.bot ? { type: 'addBot', count: +b.dataset.bot } : { type: 'removeBots' });
+  else if (b.dataset.opt === 'public') send({ type: 'settings', settings: { public: !p.public } });
   else if (b.dataset.opt) send({ type: 'settings', settings: { [b.dataset.opt]: !p.settings[b.dataset.opt] } });
 });
 $('#roomChip').onclick = () => S.pub && copyText(S.pub.code, 'Đã chép ID phòng ' + S.pub.code);
@@ -600,7 +605,7 @@ function renderPlayers(v) {
     const sig = cls.join(' ') + '|' + p.name + p.avatar + rl + extra + (pf ? pf.lv + pf.fc + pf.nc + pf.tt : '');
     if (el._sig !== sig) {
       el._sig = sig; el.className = cls.join(' ');
-      el.innerHTML = `${extra}${pf && pf.lv > 1 ? `<span class="lvb">Lv${pf.lv | 0}</span>` : ''}<div class="av" style="${cc(pf && pf.fc) ? 'box-shadow:0 0 0 3px ' + cc(pf.fc) + ',0 0 14px ' + cc(pf.fc) : ''}">${esc(p.avatar)}</div><div class="nm" style="${cc(pf && pf.nc) ? 'color:' + cc(pf.nc) : ''}">${esc(p.name)}${p.uid === Net.uid ? ' (bạn)' : ''}</div>${pf && pf.tt ? `<div class="ttl">${esc(String(pf.tt).slice(0, 24))}</div>` : ''}<div class="rl">${esc(rl)}</div>`;
+      el.innerHTML = `${extra}${pf && pf.lv > 1 ? `<span class="lvb">Lv${pf.lv | 0}</span>` : ''}<div class="av" style="${cc(pf && pf.fc) ? 'box-shadow:0 0 0 3px ' + cc(pf.fc) + ',0 0 14px ' + cc(pf.fc) : ''}">${esc(p.avatar)}</div><div class="nm" style="${cc(pf && pf.nc) ? 'color:' + cc(pf.nc) : ''}">${esc(p.name)}${p.uid === Net.uid ? ' (bạn)' : ''}${String(p.uid).startsWith('bot_') ? ' 🤖' : ''}</div>${pf && pf.tt ? `<div class="ttl">${esc(String(pf.tt).slice(0, 24))}</div>` : ''}<div class="rl">${esc(rl)}</div>`;
     }
     if (grid.children[idx] !== el) grid.insertBefore(el, grid.children[idx] || null);
   });
