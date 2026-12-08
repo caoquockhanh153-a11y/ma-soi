@@ -193,6 +193,9 @@ async function go(kind, forceCode) {
   btns.forEach((b) => { b.disabled = false; });
 }
 
+function othersCount() { const m = S.members || Net.members || {}; return Object.keys(m).filter((u) => u !== Net.uid && m[u] && m[u].online).length; }
+// khi có người vào/ra, tính lại ai được nghe ai (tránh người mới bị 'câm' tới khi server cập nhật)
+function refreshPolicy() { if (S.priv) Voice.setPolicy(S.priv.speak !== 'none', toArr(S.priv.hear), othersCount()); }
 async function startVoice() {
   S.voiceReady = false;
   await Voice.start({ iceServers: window.ICE_SERVERS || [], myId: Net.uid, signal: (to, data) => Net.signal(to, data) });
@@ -216,6 +219,7 @@ function syncPeers(m) {
   for (const u of Object.keys(online)) { if (!S.prevOnline[u]) Voice.peerUp(u); else Voice.ensurePeer(u); }
   for (const u of Object.keys(S.prevOnline)) if (!online[u]) Voice.peerDown(u);
   S.prevOnline = online;
+  refreshPolicy();
 }
 
 /* ====================================================================
@@ -226,7 +230,7 @@ function wireNet() {
   if (wired) return; wired = true;
   const h = Net.handlers;
   h.pub = (v) => { S.pub = v; invalidate(); };
-  h.priv = (v) => { S.priv = v; if (v) Voice.setPolicy(v.speak !== 'none', toArr(v.hear)); invalidate(); };
+  h.priv = (v) => { S.priv = v; if (v) Voice.setPolicy(v.speak !== 'none', toArr(v.hear), othersCount()); invalidate(); };
   h.members = (m) => { S.members = m || {}; if (S.voiceReady) syncPeers(S.members); };
   h.signal = (from, data) => { if (S.voiceReady) Voice.onSignal(from, data); else S.sigQ.push([from, data]); };
   h.fx = onFx;
@@ -636,7 +640,7 @@ $('#btnMic').onclick = async () => {
   unlock();
   if (!Voice.hasMic) {
     const ok = await Voice.start({ iceServers: window.ICE_SERVERS || [], myId: Net.uid, signal: (to, data) => Net.signal(to, data) });
-    if (ok) { S.prevOnline = {}; syncPeers(Net.members); if (S.priv) Voice.setPolicy(S.priv.speak !== 'none', toArr(S.priv.hear)); toast('Đã bật micro!'); } else toast(micErr());
+    if (ok) { S.prevOnline = {}; syncPeers(Net.members); if (S.priv) Voice.setPolicy(S.priv.speak !== 'none', toArr(S.priv.hear), othersCount()); toast('Đã bật micro!'); } else toast(micErr());
   } else Voice.setSelfMute(!Voice.selfMuted);
   invalidate();
 };

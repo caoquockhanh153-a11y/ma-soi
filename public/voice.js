@@ -11,6 +11,7 @@ const Voice = (() => {
   let stream = null, micTrack = null;
   let canSpeak = true, selfMuted = false, hearSet = new Set(), hearAll = true, deafened = false, blocked = false, lastErr = '';
   const peers = new Map();
+  const known = new Set();
   const levels = {};
   let actx = null, localAn = null;
   let hasMic = false;
@@ -41,6 +42,29 @@ const Voice = (() => {
     } catch (e) { return null; }
   }
 
+  // Nếu có khoá TURN (Metered) trong ice-config.js thì lấy máy chủ chuyển tiếp riêng – ổn định hơn hẳn máy chủ miễn phí công cộng.
+  let turnLoaded = false;
+  async function loadTurn() {
+    if (turnLoaded) return; turnLoaded = true;
+    const t = window.TURN;   // cách mới: dán tên đăng nhập + mật khẩu từ Metered
+    if (t && t.username && t.credential) {
+      iceServers = [
+        { urls: 'stun:stun.relay.metered.ca:80' },
+        { urls: ['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp', 'turn:global.relay.metered.ca:443', 'turns:global.relay.metered.ca:443?transport=tcp'], username: t.username, credential: t.credential },
+      ].concat(iceServers.filter((x) => !/openrelay/.test(JSON.stringify(x))));
+      return;
+    }
+    const m = window.METERED;
+    if (!m || !m.app || !m.key) return;
+    try {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
+      const r = await fetch(`https://${m.app}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(m.key)}`, { signal: ctl.signal });
+      clearTimeout(t);
+      const list = await r.json();
+      if (Array.isArray(list) && list.length) iceServers = list.concat(iceServers.filter((x) => !/openrelay/.test(JSON.stringify(x))));
+    } catch (e) { console.warn('Không lấy được TURN riêng:', e); }
+  }
+
   async function start(cfg) {
     iceServers = cfg.iceServers && cfg.iceServers.length ? cfg.iceServers : [
       { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302', 'stun:stun3.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
@@ -49,6 +73,7 @@ const Voice = (() => {
     ];
     myId = cfg.myId;
     sendSignal = cfg.signal;
+    await loadTurn();
     if (stream) return true;
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Trình duyệt không hỗ trợ micro (cần https).');
@@ -62,6 +87,8 @@ const Voice = (() => {
       hasMic = true;
       localAn = analyser(stream);
       applyMic();
+      watchTrack();
+      rebuildAll(); // người vào phòng trước khi bật mic: dựng lại kết nối để mic gửi đi được
       listeners.status();
       return true;
     } catch (e) {
@@ -86,9 +113,10 @@ const Voice = (() => {
 
   /* ---------- Kết nối ---------- */
   function makePeer(id) {
+    const prevTries = peers.has(id) ? peers.get(id).tries : 0;
     close(id);
-    const pc = new RTCPeerConnection({ iceServers });
-    const entry = { pc, pending: [], audio: null, an: null, failTimer: null };
+    const pc = new RTCPeerConnection({ iceServers, iceCandidatePoolSize: 4, bundlePolicy: 'max-bundle' });
+    const entry = { pc, pending: [], audio: null, an: null, failTimer: null, t0: Date.now(), tries: prevTries || 0 };
     peers.set(id, entry);
     if (stream) stream.getTracks().forEach((t) => pc.addTrack(t, stream));
     else pc.addTransceiver('audio', { direction: 'recvonly' });
@@ -106,6 +134,7 @@ const Voice = (() => {
       entry.audio.volume = 1;
       tryPlay(entry.audio);
       entry.an = analyser(ms);
+      e.track.onunmute = () => tryPlay(entry.audio);
     };
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState;
@@ -149,6 +178,7 @@ const Voice = (() => {
 
   function peerUp(id) {
     if (id === myId || !window.RTCPeerConnection) return;
+    known.add(id);
     if (myId < id) { makePeer(id); offer(id); return; }       // id nhỏ hơn là bên gọi → tránh va chạm
     const ex = peers.get(id);                                   // bên nghe: giữ kết nối nếu đã có (offer có thể đến trước)
     if (!ex || ex.pc.signalingState === 'closed' || ex.pc.connectionState === 'failed') makePeer(id);
@@ -199,6 +229,45 @@ const Voice = (() => {
     } catch (err) { console.warn('signal', err); }
   }
 
+  /* ---------- Tự phục hồi ---------- */
+  function rebuildOne(id) {
+    if (!window.RTCPeerConnection || id === myId) return;
+    const e = peers.get(id); const tries = e ? e.tries + 1 : 1;
+    if (myId < id) { makePeer(id); offer(id); } else { makePeer(id); sendSignal(id, { reset: true }); }
+    const n = peers.get(id); if (n) n.tries = tries;
+  }
+  function rebuildAll() { for (const id of [...known]) rebuildOne(id); }
+
+  // Mic bị hệ điều hành ngắt (khoá màn hình, cuộc gọi đến…) → xin lại và gắn vào mọi kết nối
+  let reacq = false;
+  async function reacquire() {
+    if (reacq || !hasMic || (micTrack && micTrack.readyState === 'live')) return;
+    reacq = true;
+    try {
+      const ns = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+      const nt = ns.getAudioTracks()[0];
+      stream = ns; micTrack = nt; localAn = analyser(ns); applyMic();
+      for (const p of peers.values()) for (const sd of p.pc.getSenders()) if (sd.track && sd.track.kind === 'audio') sd.replaceTrack(nt).catch(() => {});
+      watchTrack();
+    } catch (e) { console.warn('xin lại mic lỗi', e); }
+    reacq = false;
+  }
+  function watchTrack() { if (micTrack) micTrack.onended = () => setTimeout(reacquire, 300); }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { reacquire(); for (const p of peers.values()) if (p.audio) tryPlay(p.audio); } });
+
+  // Canh gác 3 giây/lần: kết nối nào kẹt thì dựng lại; tiếng nào bị trình duyệt chặn thì phát lại
+  setInterval(() => {
+    if (!myId || !sendSignal) return;
+    for (const id of known) {
+      const e = peers.get(id);
+      if (!e) { rebuildOne(id); continue; }
+      const st = e.pc.connectionState;
+      if (st === 'connected') { e.tries = 0; if (e.audio && e.audio.paused && !blocked) tryPlay(e.audio); continue; }
+      const wait = Math.min(8000 + e.tries * 4000, 24000);
+      if (Date.now() - e.t0 > wait) rebuildOne(id);
+    }
+  }, 3000);
+
   /* ---------- Vòng lặp đo mức âm (hiện ai đang nói) ---------- */
   setInterval(() => {
     if (localAn) levels[myId] = micTrack && micTrack.enabled ? rms(localAn.an, localAn.buf) : 0;
@@ -206,8 +275,8 @@ const Voice = (() => {
   }, 90);
 
   return {
-    start, peerUp, ensurePeer, peerDown: close, onSignal, levels,
-    setPolicy(speak, hear) { canSpeak = !!speak; hearAll = false; hearSet = new Set(hear); applyMic(); applyHear(); },
+    start, peerUp, ensurePeer, peerDown: (id) => { known.delete(id); close(id); }, onSignal, levels,
+    setPolicy(speak, hear, totalOthers) { canSpeak = !!speak; hearSet = new Set(hear); hearAll = totalOthers > 0 && hearSet.size >= totalOthers; applyMic(); applyHear(); },
     setSelfMute(m) { selfMuted = m; applyMic(); },
     setDeafen(d) { deafened = d; applyHear(); },
     get hasMic() { return hasMic; },
