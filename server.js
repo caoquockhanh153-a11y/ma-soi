@@ -22,8 +22,49 @@ async function cfIce() {
     return list;
   } catch (e) { console.warn('Cloudflare TURN lỗi:', e.message); return iceCache || []; }
 }
+/* ===== Ví vàng / kim cương (bảo mật: chỉ máy chủ được ghi) ===== */
+const { verifyIdToken, Db, fetchCerts } = require('./server/google.js');
+const { makeApi } = require('./server/wallet.js');
+let walletApi = null, walletInfo = { projectId: '' };
+(function initWallet() {
+  try {
+    const cfg = fs.readFileSync(path.join(PUBLIC, 'firebase-config.js'), 'utf8');
+    const pid = (cfg.match(/projectId:\s*"([^"]+)"/) || [])[1], dbu = (cfg.match(/databaseURL:\s*"([^"]+)"/) || [])[1];
+    const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
+    if (!pid || !dbu || !raw) return console.log('Ví: CHƯA bật (thiếu FIREBASE_SERVICE_ACCOUNT) – game vẫn chạy bình thường.');
+    const sa = JSON.parse(raw);
+    walletInfo = { projectId: pid };
+    walletApi = makeApi(new Db({ serviceAccount: sa, databaseURL: dbu }));
+    console.log('Ví: ĐÃ bật cho', pid);
+  } catch (e) { console.warn('Ví lỗi cấu hình:', e.message); }
+})();
+const hits = new Map();
+const limited = (k, max = 40, win = 60e3) => { const n = Date.now(), a = (hits.get(k) || []).filter((t) => n - t < win); a.push(n); hits.set(k, a); if (hits.size > 5000) hits.clear(); return a.length > max; };
+const readBody = (req) => new Promise((ok, no) => { let b = ''; req.on('data', (c) => { b += c; if (b.length > 4096) { no(new Error('quá lớn')); req.destroy(); } }); req.on('end', () => { try { ok(b ? JSON.parse(b) : {}); } catch (e) { no(e); } }); req.on('error', no); });
+const json = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+async function walletRoute(req, res, name) {
+  if (!walletApi) return json(res, 503, { ok: false, error: 'chưa bật ví', off: true });
+  if (req.method !== 'POST') return json(res, 405, { ok: false });
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  if (limited('ip:' + ip, 120)) return json(res, 429, { ok: false, error: 'thao tác quá nhanh' });
+  try {
+    const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const claims = await verifyIdToken(tok, walletInfo.projectId, fetchCerts);
+    const uid = claims.uid;
+    if (limited('u:' + uid, 30)) return json(res, 429, { ok: false, error: 'thao tác quá nhanh' });
+    const body = await readBody(req);
+    const fn = { me: 'me', reward: 'reward', buy: 'buy', equip: 'equip', quest: 'quest' }[name];
+    if (!fn) return json(res, 404, { ok: false });
+    json(res, 200, await walletApi[fn](uid, body || {}));
+  } catch (e) {
+    const auth = /token|auth|sig|exp|aud|iss/i.test(e.message);
+    if (!auth) console.warn('ví:', e.message);
+    json(res, auth ? 401 : 500, { ok: false, error: auth ? 'chưa đăng nhập' : 'lỗi máy chủ' });
+  }
+}
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://x');
+  if (u.pathname.startsWith('/api/') && u.pathname !== '/api/ice') return walletRoute(req, res, u.pathname.slice(5));
   if (u.pathname === '/health') { res.writeHead(200); return res.end('ok'); }
   if (u.pathname === '/api/ice') { const l = await cfIce(); res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify(l)); }
   let rel = decodeURIComponent(u.pathname); if (rel === '/') rel = '/index.html';

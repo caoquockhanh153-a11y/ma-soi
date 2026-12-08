@@ -281,6 +281,7 @@ const Sfx = (() => {
     if (!ctx) return;
     wantKind = kind;
     if (kind !== 'off' && Object.keys(bgFiles).length && bgAmbience(kind)) return;
+    kind = { intro: 'lobby', winwolf: 'tense', winvillage: 'lobby' }[kind] || kind; // nhạc tổng hợp dự phòng
     if (amb && amb.kind === kind) return;
     if (amb) { const old = amb; old.gain.gain.cancelScheduledValues(now()); old.gain.gain.setTargetAtTime(0.0001, now(), 0.5); setTimeout(() => old.stop(), 2200); amb = null; }
     if (kind === 'off') return;
@@ -381,8 +382,27 @@ const Sfx = (() => {
 })();
 
 /* ---------------- Giọng quản trò (Text-to-Speech tiếng Việt) ---------------- */
+const VOICE_LINES = {
+  night: 'Trời tối rồi. Cả làng hãy nhắm mắt lại, và im lặng.',
+  day: 'Trời đã sáng. Cả làng hãy mở mắt.',
+  discuss: 'Cả làng hãy thảo luận. Ai là Ma Sói? Hãy tố cáo kẻ đáng ngờ!',
+  vote: 'Đã đến lúc bỏ phiếu. Ai sẽ bị treo cổ hôm nay?',
+  result: 'Kết quả bỏ phiếu…',
+  peaceful: 'Đêm qua không ai chết. Cả làng bình an.',
+  noaccuse: 'Không ai bị tố cáo. Hôm nay làng không treo cổ ai. Màn đêm lại buông xuống…',
+  nodeal: 'Làng không đạt được đồng thuận. Không ai bị treo cổ. Màn đêm lại buông xuống…',
+  sick: 'Đêm nay bầy Sói đang bị ốm, không thể cắn ai.',
+  newwolf: 'Bầy sói có thêm một thành viên mới.',
+  alpha: 'Sói đầu đàn đã biến bạn thành Ma Sói!',
+  cursed: 'Bạn bị Sói cắn, nhưng lời nguyền đã biến bạn thành Ma Sói!',
+  peek: 'Bạn he hé mắt nhưng không nhìn rõ ai.',
+};
 const Say = (() => {
   let enabled = true, voice = null, queue = [], busy = false, vol = 1;
+  // Giọng thu sẵn (tuỳ chọn): đặt file sounds/voice/<tên>.mp3 và ghi tên vào sounds/voice/manifest.json
+  const files = {}; let fileAudio = null;
+  fetch('sounds/voice/manifest.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : {})).then((m) => { Object.assign(files, m || {}); }).catch(() => {});
+  const idOf = (t) => Object.keys(VOICE_LINES).find((k) => VOICE_LINES[k] === t);
   const synth = window.speechSynthesis;
   function pickVoice() {
     if (!synth) return;
@@ -391,8 +411,18 @@ const Say = (() => {
   }
   if (synth) { pickVoice(); synth.onvoiceschanged = pickVoice; }
   function next() {
-    if (busy || !queue.length || !enabled || !synth) return;
+    if (busy || !queue.length || !enabled) return;
     const text = queue.shift();
+    const id = idOf(text);
+    if (id && files[id]) {
+      busy = true;
+      const a = new Audio('sounds/voice/' + files[id]); fileAudio = a; a.volume = Math.min(1, vol);
+      const fin = () => { clearTimeout(g); busy = false; next(); };
+      const g = setTimeout(fin, 15000);
+      a.onended = fin; a.onerror = () => { clearTimeout(g); busy = false; queue.unshift(text); files[id] = null; next(); };
+      a.play().catch(() => { clearTimeout(g); busy = false; files[id] = null; queue.unshift(text); next(); });
+      return;
+    }
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'vi-VN'; if (voice) u.voice = voice;
     u.rate = 1.0; u.pitch = 0.8; u.volume = 1;
@@ -405,12 +435,12 @@ const Say = (() => {
   }
   return {
     speak(text) {
-      if (!enabled || !synth || !text) return;
+      if (!enabled || !text || (!synth && !files[idOf(text)])) return;
       if (queue.length > 3) queue.shift();
       queue.push(text);
       next();
     },
-    cancel() { queue = []; busy = false; if (synth) synth.cancel(); },
+    cancel() { queue = []; busy = false; if (fileAudio) { try { fileAudio.pause(); } catch (e) { /* */ } fileAudio = null; } if (synth) synth.cancel(); },
     setEnabled(v) { enabled = v; if (!v) this.cancel(); },
     setVolume(v) { vol = v; },
   };

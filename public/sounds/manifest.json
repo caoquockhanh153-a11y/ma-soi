@@ -1,7 +1,10 @@
 {
-  "bg_lobby": "nhac1.mp3",
-  "bg_day": "nhac1.mp3",
-  "bg_vote": "nhac1.mp3",
-  "bg_night": "nhac2.mp3",
-  "bg_tense": "nhac2.mp3"
+  "bg_lobby": "bg_fantasy.mp3",
+  "bg_intro": "bg_mystery.mp3",
+  "bg_night": "bg_hidden.mp3",
+  "bg_day": "bg_suspense.mp3",
+  "bg_vote": "bg_suspense.mp3",
+  "bg_tense": "bg_tension.mp3",
+  "bg_winwolf": "bg_wolfwin.mp3",
+  "bg_winvillage": "bg_mystery.mp3"
 }

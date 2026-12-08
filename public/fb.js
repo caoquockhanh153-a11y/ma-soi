@@ -13,6 +13,7 @@ export async function init(cfg) {
   const cred = await Au.signInAnonymously(auth);
   return cred.user.uid;
 }
+export async function idToken() { return auth.currentUser.getIdToken(); }
 export const TS = () => D.serverTimestamp();
 export function serverOffset(cb) { return D.onValue(r('.info/serverTimeOffset'), (s) => cb(s.val() || 0)); }
 export async function get(p) { return (await D.get(r(p))).val(); }

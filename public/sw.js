@@ -1,5 +1,5 @@
 // Service worker tối giản: ưu tiên mạng (luôn lấy bản mới), chỉ dùng cache khi mất mạng.
-const C = 'masoi-v12';
+const C = 'masoi-v13';
 self.addEventListener('install', (e) => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

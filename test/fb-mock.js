@@ -39,6 +39,7 @@ export async function init() {
   if (!uid) { uid = 'U' + Math.random().toString(36).slice(2, 10); localStorage.setItem('mock-uid', uid); }
   return uid;
 }
+export async function idToken() { return 'mock'; }
 export const TS = () => ({ '.sv': 'timestamp' });
 export function serverOffset(cb) { setTimeout(() => cb(0), 0); return () => {}; }
 export async function get(p) { await ready; return clone(getAt(p)); }

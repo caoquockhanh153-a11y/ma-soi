@@ -288,8 +288,31 @@ export const Net = (() => {
     });
   }
 
+  /* ---------------- ví vàng/kim cương: gọi máy chủ (không bao giờ tự ghi) ---------------- */
+  async function api(name, body = {}) {
+    try {
+      const t = await F.idToken();
+      const r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body) });
+      const j = await r.json();
+      if (r.status === 503) j.off = true;
+      return j;
+    } catch (e) { return { ok: false, off: true, error: 'không kết nối được máy chủ' }; }
+  }
+  const profCache = new Map();
+  async function profile(uid) {
+    if (profCache.has(uid)) return profCache.get(uid);
+    profCache.set(uid, null);
+    try { const v = await F.get('profiles/' + uid); profCache.set(uid, v || null); return v; } catch (e) { profCache.delete(uid); return null; }
+  }
+  const profiles = () => profCache;
+  async function hotRooms() {
+    const list = (await F.queryLast('lobby', 'updated', 25)) || {};
+    return Object.entries(list).filter(([, v]) => v && v.public && v.phase === 'lobby' && (v.count || 0) < (v.max || MAX) && now() - (v.updated || 0) < 120000)
+      .map(([code, v]) => ({ code, count: v.count || 0, max: v.max || MAX })).sort((a, b) => b.count - a.count).slice(0, 6);
+  }
+
   return {
-    init, preview, create, join, quick, leave, action, signal, top, addScore, handlers: h, now,
+    api, profile, profiles, hotRooms, init, preview, create, join, quick, leave, action, signal, top, addScore, handlers: h, now,
     get uid() { return st.uid; }, get game() { return st.game; }, get code() { return st.code; }, get isHost() { return st.isHost; }, get members() { return st.members; },
   };
 })();

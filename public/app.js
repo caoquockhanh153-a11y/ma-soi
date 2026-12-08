@@ -125,6 +125,7 @@ let ready = false;
     await Net.init(window.FIREBASE_CONFIG);
     ready = true;
     loadTop();
+    refreshWallet();
     const last = localStorage.getItem('masoi-room');
     if (last) {
       const p = await Net.preview(last).catch(() => null);
@@ -142,6 +143,79 @@ let ready = false;
     $('#homeErr').textContent = code === 'auth/operation-not-allowed' ? 'Chưa bật Anonymous trong Firebase Authentication (bước 2).' : code === 'auth/unauthorized-domain' ? 'Tên miền này chưa được cho phép: thêm vào Authentication → Settings → Authorized domains.' : 'Không kết nối được Firebase. Kiểm tra lại firebase-config.js. (' + (code || e.message) + ')';
   }
 })();
+
+
+/* ===== Ví vàng / kim cương (mọi thay đổi do MÁY CHỦ làm; ở đây chỉ hiển thị & xin) ===== */
+let W = null, walletOff = false;
+const COIN = (n) => `🪙 ${n}`, GEM = (n) => `💎 ${n}`;
+const price = (it) => [it.gold ? COIN(it.gold) : '', it.gems ? GEM(it.gems) : ''].filter(Boolean).join(' ');
+function paintBar() {
+  const bar = $('#meBar'); if (!bar) return;
+  bar.hidden = !ready;
+  $('#meName').textContent = ($('#name').value || name || 'Khách');
+  if (W) {
+    $('#meLv').textContent = 'Lv ' + W.lv; $('#meGold').textContent = W.gold; $('#meGems').textContent = W.gems;
+    $('#meXp').style.width = Math.max(0, Math.min(100, ((W.xp - W.lvFrom) / Math.max(1, W.lvTo - W.lvFrom)) * 100)) + '%';
+    const f = W.equip && W.catalog && W.catalog[W.equip.frame]; bar.querySelector('.me-av').style.setProperty('--fr', f ? f.css : '#ffd25a');
+  } else { $('#meGold').textContent = '–'; $('#meGems').textContent = '–'; $('#meLv').textContent = walletOff ? 'Ví chưa bật' : 'Lv 1'; }
+}
+async function refreshWallet() {
+  const r = await Net.api('me', { name: ($('#name').value || name || '').slice(0, 16) });
+  if (r.ok) { W = r; walletOff = false; } else if (r.off) walletOff = true;
+  S.wv = (S.wv || 0) + 1; paintBar(); if (S.sheet && WSHEETS.includes(S.sheet)) renderSheet(true);
+}
+$('#name').addEventListener('input', paintBar);
+$('#meBar').addEventListener('click', (e) => { const b = e.target.closest('[data-sheet]'); if (b) openSheet(b.dataset.sheet); else if (e.target.closest('#meProf')) openSheet('profile'); });
+const WSHEETS = ['shop', 'quests', 'ach', 'board', 'hot', 'events', 'profile'];
+const ACH = [
+  ['🥉', 'Chiến thắng đầu tiên', (w) => w.wins >= 1], ['🥈', 'Thắng 10 ván', (w) => w.wins >= 10], ['🥇', 'Thắng 50 ván', (w) => w.wins >= 50],
+  ['⭐', 'Đạt Lv 5', (w) => w.lv >= 5], ['🌟', 'Đạt Lv 10', (w) => w.lv >= 10], ['🛍️', 'Sở hữu 3 vật phẩm', (w) => Object.keys(w.owned || {}).length >= 3],
+];
+async function wcall(fn, body) { const r = await Net.api(fn, body); if (r.ok) { W = r; paintBar(); } else toast(r.error || 'Không thực hiện được'); S.wv++; renderSheet(true); return r; }
+async function renderWalletSheet(first) {
+  const c = $('#sheetContent'), k = S.sheet, ver = k + S.wv;
+  if (!first && S.wrKey === ver) return; S.wrKey = ver;
+  const off = '<p class="note">Ví chưa được bật trên máy chủ (cần dán khoá FIREBASE_SERVICE_ACCOUNT vào Render – xem hướng dẫn). Các mục này sẽ dùng được sau đó.</p>';
+  if (k === 'shop') {
+    $('#sheetTitle').textContent = '🛒 Cửa hàng';
+    if (!W) { c.innerHTML = off; return; }
+    const sec = (t, ty) => `<h3>${t}</h3><div class="shop-grid">${Object.entries(W.catalog).filter(([, it]) => it.type === ty).map(([id, it]) => `<div class="shop-it"><div class="ic" style="${it.css ? 'color:' + it.css : ''}">${it.icon}</div><b>${esc(it.name)}</b><div class="price">${W.owned[id] ? 'Đã có' : price(it)}</div>${W.owned[id] ? `<button class="btn small ${W.equip[ty] === id ? 'primary' : ''}" data-eq="${ty}|${W.equip[ty] === id ? '' : id}">${W.equip[ty] === id ? 'Đang dùng · Gỡ' : 'Dùng'}</button>` : `<button class="btn small primary" data-buy="${id}">Mua</button>`}</div>`).join('')}</div>`;
+    c.innerHTML = `<p class="note">Bạn có ${COIN(W.gold)} · ${GEM(W.gems)}. Vàng/kim cương chỉ do máy chủ cấp sau khi bạn chơi xong ván thật.</p>${sec('Khung ảnh', 'frame')}${sec('Màu tên', 'color')}${sec('Danh hiệu', 'title')}`;
+  } else if (k === 'quests') {
+    $('#sheetTitle').textContent = '📜 Nhiệm vụ hằng ngày';
+    if (!W) { c.innerHTML = off; return; }
+    c.innerHTML = Object.entries(W.quests).map(([id, q]) => `<div class="q-row"><div><b>${esc(q.name)}</b><div class="bar"><u style="width:${(q.have / q.need) * 100}%"></u></div><small class="note">${q.have}/${q.need} · thưởng ${[q.gold ? COIN(q.gold) : '', q.gems ? GEM(q.gems) : ''].filter(Boolean).join(' ')}</small></div>${q.claimed ? '<span class="note">✔ Đã nhận</span>' : `<button class="btn small primary" data-q="${id}" ${q.have < q.need ? 'disabled' : ''}>Nhận</button>`}</div>`).join('') + '<p class="note">Làm mới mỗi ngày (giờ Việt Nam). Chỉ ván từ 6 người mới được tính.</p>';
+  } else if (k === 'ach') {
+    $('#sheetTitle').textContent = '🏅 Thành tựu';
+    if (!W) { c.innerHTML = off; return; }
+    c.innerHTML = ACH.map(([ic, nm, f]) => `<div class="q-row ach-row ${f(W) ? '' : 'lock'}"><span style="font-size:26px">${ic}</span><b style="flex:1">${nm}</b><span class="note">${f(W) ? '✔ Đạt' : '🔒'}</span></div>`).join('') + `<p class="note">Tổng thắng: ${W.wins} ván.</p>`;
+  } else if (k === 'board') {
+    $('#sheetTitle').textContent = '🏆 Bảng xếp hạng tháng';
+    c.innerHTML = '<p class="note">Đang tải…</p>';
+    const d = await loadTop();
+    if (S.sheet === 'board') c.innerHTML = d && d.top.length ? `<ol class="top">${d.top.map((e, i) => `<li>${['🥇 ', '🥈 ', '🥉 '][i] || ''}<b>${esc(e.n)}</b> – ${e.p} điểm <span class="note">(${e.w} thắng/${e.g} ván)</span></li>`).join('')}</ol>` : '<p class="note">Chưa có dữ liệu.</p>';
+  } else if (k === 'hot') {
+    $('#sheetTitle').textContent = '🔥 Phòng đang mở';
+    c.innerHTML = '<p class="note">Đang tìm phòng…</p>';
+    const l = await Net.hotRooms().catch(() => []);
+    if (S.sheet === 'hot') c.innerHTML = l.length ? l.map((r) => `<div class="q-row"><div><b>Phòng ${esc(r.code)}</b><div class="note">${r.count}/${r.max} người đang chờ</div></div><button class="btn small primary" data-join="${esc(r.code)}">Vào</button></div>`).join('') : '<p class="note">Chưa có phòng công khai nào. Bấm "Chơi nhanh" để tạo một phòng cho mọi người cùng vào!</p>';
+  } else if (k === 'events') {
+    $('#sheetTitle').textContent = '🎁 Sự kiện';
+    c.innerHTML = '<p>Chưa có sự kiện nào đang diễn ra.</p><p class="note">Mục này để dành cho sự kiện theo mùa (phần thưởng đặc biệt, giải đấu). Hiện chưa có nội dung – bạn có thể nói mình thêm sau.</p>';
+  } else if (k === 'profile') {
+    $('#sheetTitle').textContent = '👤 Hồ sơ';
+    if (!W) { c.innerHTML = off; return; }
+    const eq = (ty) => (W.equip[ty] && W.catalog[W.equip[ty]] ? W.catalog[W.equip[ty]].icon + ' ' + W.catalog[W.equip[ty]].name : '—');
+    c.innerHTML = `<div class="q-row"><div><b style="font-size:17px">${esc($('#name').value || name || 'Khách')}</b><div class="note">Cấp ${W.lv} · ${W.xp - W.lvFrom}/${W.lvTo - W.lvFrom} XP tới cấp sau</div></div><div class="note">Thắng: <b>${W.wins}</b></div></div><div class="q-row"><span>Khung: ${eq('frame')}</span><span>Màu tên: ${eq('color')}</span><span>Danh hiệu: ${eq('title')}</span></div><p class="note">Vào Cửa hàng để mua và đổi trang phục.</p>`;
+  }
+}
+$('#sheet').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.buy) wcall('buy', { item: b.dataset.buy });
+  else if (b.dataset.eq) { const [slot, item] = b.dataset.eq.split('|'); wcall('equip', { slot, item, name: $('#name').value || name }); }
+  else if (b.dataset.q) wcall('quest', { id: b.dataset.q });
+  else if (b.dataset.join) { S.sheet = null; $('#sheet').hidden = true; go('join', b.dataset.join); }
+});
 
 async function loadTop() {
   try {
@@ -331,7 +405,7 @@ function view() {
 }
 
 const THEME = { night: 'night', intro: 'night', announce: 'day', discuss: 'day', defense: 'vote', vote: 'vote', reveal: 'vote', hunter: 'vote' };
-const AMB = { lobby: 'lobby', intro: 'lobby', over: 'lobby', night: 'night', announce: 'day', discuss: 'tense', defense: 'tense', vote: 'vote', reveal: 'vote', hunter: 'vote' };
+const AMB = { lobby: 'lobby', intro: 'intro', night: 'night', announce: 'tense', discuss: 'day', defense: 'day', vote: 'vote', reveal: 'tense', hunter: 'tense' };
 let curTheme = '';
 
 function render() {
@@ -341,7 +415,8 @@ function render() {
   const pub = v.pub;
   const theme = pub.phase === 'over' ? (pub.winner === 'wolf' || pub.winner === 'draw' ? 'lose' : 'win') : (THEME[pub.phase] || 'night');
   if (theme !== curTheme) { curTheme = theme; document.body.dataset.theme = theme; Sky.set(theme); }
-  if (!music.last || music.last !== pub.phase) { music.last = pub.phase; Sfx.ambience(prefs.music ? (AMB[pub.phase] || 'off') : 'off'); }
+  const mk = pub.phase === 'over' ? (pub.winner === 'wolf' || pub.winner === 'lonewolf' || pub.winner === 'assassin' || pub.winner === 'cult' ? 'winwolf' : 'winvillage') : (AMB[pub.phase] || 'off');
+  if (music.last !== mk) { music.last = mk; Sfx.ambience(prefs.music ? mk : 'off'); }
   // tin nhật ký mới
   for (const l of toArr(pub.log)) { const k = pub.gameId + ':' + l.id; if (!S.logSeen.has(k)) { S.logSeen.add(k); addSys(l.text, l.kind); } }
   if (v.me.seerLog.length > S.seerSeen) { for (let i = S.seerSeen; i < v.me.seerLog.length; i++) { const r = v.me.seerLog[i]; addSys(`🔮 Đêm ${r.day}: ${r.name} ${r.isWolf ? 'LÀ MA SÓI!' : 'không phải Sói'}`, 'night'); } S.seerSeen = v.me.seerLog.length; }
@@ -437,6 +512,7 @@ function renderLobby(v) {
     ${p.public ? '<div class="countdown" id="autoCd"></div>' : ''}
     <details class="set"><summary>⚙️ Luật ván${v.host ? '' : ' (chỉ chủ phòng chỉnh được)'}</summary>
       <div class="set-grid">${setRow(v, 'discuss', 'Thảo luận', 20, 300, 10)}${setRow(v, 'defense', 'Bào chữa mỗi người', 10, 90, 5)}${setRow(v, 'vote', 'Bỏ phiếu', 10, 90, 5)}${setRow(v, 'nightStep', 'Mỗi vai ban đêm', 10, 60, 5)}${setRow(v, 'wolfStep', 'Sói bàn bạc', 15, 120, 5)}</div>
+      <div class="note">Tốc độ ván</div><div class="pace">${[['normal', '⏱ Thường'], ['fast', '⚡ Nhanh'], ['long', '🐢 Kéo dài']].map(([k, l]) => `<button class="btn small" data-pace="${k}" ${v.host ? '' : 'disabled'}>${l}</button>`).join('')}</div>
       <div class="note">Kịch bản mẫu (theo sách hướng dẫn)</div>
       <select id="scenSel" class="scen" ${v.host ? '' : 'disabled'}><option value="">Tự do – chọn vai bên dưới</option>${Object.entries(M.SCENARIOS).map(([k, x]) => `<option value="${k}" ${st.scenario === k ? 'selected' : ''}>${x.name} (${x.n} người)</option>`).join('')}</select>
       ${st.scenario ? '<div class="note">Đang dùng kịch bản mẫu: các nút vai bên dưới sẽ không có tác dụng.</div>' : ''}
@@ -458,6 +534,7 @@ $('#lobby').addEventListener('click', (e) => {
   if (b.id === 'btnCopyId') copyText(p.code, 'Đã chép ID phòng ' + p.code);
   else if (b.id === 'btnCopyLink') copyText(`${location.origin}${location.pathname}?room=${p.code}`, 'Đã chép link phòng!');
   else if (b.id === 'btnStart') { unlock(); send({ type: 'start' }); }
+  else if (b.dataset.pace) send({ type: 'settings', settings: { normal: { discuss: 120, defense: 25, vote: 30, nightStep: 25, wolfStep: 40 }, fast: { discuss: 60, defense: 15, vote: 20, nightStep: 15, wolfStep: 25 }, long: { discuss: 240, defense: 40, vote: 45, nightStep: 35, wolfStep: 60 } }[b.dataset.pace] });
   else if (b.dataset.preset) send({ type: 'settings', settings: { rolesPreset: b.dataset.preset } });
   else if (b.dataset.role) send({ type: 'settings', settings: { roles: { [b.dataset.role]: !p.settings.roles[b.dataset.role] } } });
   else if (b.dataset.opt) send({ type: 'settings', settings: { [b.dataset.opt]: !p.settings[b.dataset.opt] } });
@@ -516,10 +593,14 @@ function renderPlayers(v) {
     if (p.accusedBy > 0) extra += `<span class="wanted">Tố cáo ×${p.accusedBy}</span>`;
     if (wolfVotes[p.uid]) extra += `<span class="badge">🐺×${wolfVotes[p.uid]}</span>`;
     if (v.pub.phase === 'reveal' && v.candidates.includes(p.uid)) extra += `<span class="badge votes">${v.tally[p.uid] || 0}</span>`;
-    const sig = cls.join(' ') + '|' + p.name + p.avatar + rl + extra;
+    let pf = Net.profiles().get(p.uid);
+    if (pf === undefined) Net.profile(p.uid).then((x) => { if (x) invalidate(); });
+    pf = pf || null;
+    const cc = (x) => (/^#[0-9a-f]{6}$/i.test(x || '') ? x : '');
+    const sig = cls.join(' ') + '|' + p.name + p.avatar + rl + extra + (pf ? pf.lv + pf.fc + pf.nc + pf.tt : '');
     if (el._sig !== sig) {
       el._sig = sig; el.className = cls.join(' ');
-      el.innerHTML = `${extra}<div class="av">${esc(p.avatar)}</div><div class="nm">${esc(p.name)}${p.uid === Net.uid ? ' (bạn)' : ''}</div><div class="rl">${esc(rl)}</div>`;
+      el.innerHTML = `${extra}${pf && pf.lv > 1 ? `<span class="lvb">Lv${pf.lv | 0}</span>` : ''}<div class="av" style="${cc(pf && pf.fc) ? 'box-shadow:0 0 0 3px ' + cc(pf.fc) + ',0 0 14px ' + cc(pf.fc) : ''}">${esc(p.avatar)}</div><div class="nm" style="${cc(pf && pf.nc) ? 'color:' + cc(pf.nc) : ''}">${esc(p.name)}${p.uid === Net.uid ? ' (bạn)' : ''}</div>${pf && pf.tt ? `<div class="ttl">${esc(String(pf.tt).slice(0, 24))}</div>` : ''}<div class="rl">${esc(rl)}</div>`;
     }
     if (grid.children[idx] !== el) grid.insertBefore(el, grid.children[idx] || null);
   });
@@ -554,7 +635,10 @@ async function scoreGame(v) {
   const w = v.pub.winner, me = v.me;
   const isW = IWS(me.role);
   const win = w === 'tanner' ? me.role === 'tanner' : w === 'assassin' ? me.role === 'assassin' : w === 'lonewolf' ? me.role === 'lonewolf' : w === 'cult' ? (me.role === 'cultleader' || v.me.cult) : w === 'wolf' ? isW : w === 'village' ? (!isW && !['assassin', 'tanner', 'lonewolf', 'cultleader'].includes(me.role) && !v.me.cult) : w === 'draw' ? false : !!me.lover && me.alive;
-  try { await Net.addScore({ gameId: v.pub.gameId, n: v.players.length, win, alive: me.alive, name }); } catch (e) { console.warn('score', e); }
+  const r = await Net.api('reward', { code: Net.code, name });
+  if (r.ok && r.reward) { W = r; paintBar(); const q = $('#over'); if (q) q.insertAdjacentHTML('afterbegin', `<div class="reward-line">${r.reward.win ? '🎉 Thắng!' : 'Ván này chưa thắng.'} +${r.reward.gold} 🪙${r.reward.gems ? ' +' + r.reward.gems + ' 💎' : ''} +${r.reward.xp} XP${r.reward.capped ? ' (đã chạm trần vàng hôm nay)' : ''}</div>`); }
+  else if (r.ok && r.skipped) { const q = $('#over'); if (q) q.insertAdjacentHTML('afterbegin', `<div class="reward-line note">${esc(r.skipped)}</div>`); }
+  else if (r.off) { try { await Net.addScore({ gameId: v.pub.gameId, n: v.players.length, win, alive: me.alive, name }); } catch (e) { console.warn('score', e); } }
   setTimeout(async () => { const d = await Net.top().catch(() => null); const t = $('#overTop'); if (d && t) t.innerHTML = `<h2 style="margin-top:14px">🏆 Top tháng ${d.season}</h2><ol class="top">${d.top.slice(0, 5).map((e) => `<li><b>${esc(e.n)}</b> – ${e.p} điểm</li>`).join('')}</ol>`; }, 1200);
 }
 
@@ -656,6 +740,7 @@ function openSheet(k) { S.sheet = k; $('#sheet').hidden = false; renderSheet(tru
 $('#sheet').addEventListener('click', (e) => { if (e.target.hasAttribute('data-close')) { S.sheet = null; $('#sheet').hidden = true; } });
 function renderSheet(first) {
   const c = $('#sheetContent');
+  if (WSHEETS.includes(S.sheet)) { renderWalletSheet(first); return; }
   if (S.sheet === 'sound') {
     $('#sheetTitle').textContent = 'Âm thanh & hiệu ứng';
     if (!first && c.querySelector('#sfxVol')) return;
@@ -781,3 +866,13 @@ async function installApp() {
   else alert('Máy tính: trên Chrome/Edge bấm biểu tượng cài đặt ở bên phải thanh địa chỉ (hoặc ⋮ → Truyền, lưu và chia sẻ → Cài đặt Ma Sói). Safari Mac: Tệp → Thêm vào Dock.');
 }
 if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.MASOI_MOCK) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+
+/* ----- Toàn màn hình + khoá ngang (Android/PC); iPhone dùng thông báo "Xoay ngang" ----- */
+async function goFull() {
+  try { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) await el.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { /* */ }
+  try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) { /* không hỗ trợ */ }
+}
+{ const b = document.getElementById('btnFull'); if (b) b.onclick = goFull; }
+let fsTried = false;
+addEventListener('pointerdown', () => { if (!fsTried && /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) && S.inRoom) { fsTried = true; goFull(); } }, { passive: true });

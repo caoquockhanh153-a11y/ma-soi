@@ -62,14 +62,19 @@
       ".indexOn": ["updated"],
       "$code": { ".write": "auth != null" }
     },
+    "profiles": {
+      ".read": "auth != null",
+      ".write": false
+    },
+    "wallets": {
+      ".read": false,
+      ".write": false
+    },
     "board": {
       "$month": {
         ".read": "auth != null",
         ".indexOn": ["p"],
-        "$uid": {
-          ".write": "auth != null && auth.uid === $uid",
-          ".validate": "newData.hasChildren(['n', 'p', 'w', 'g']) && newData.child('p').isNumber() && newData.child('p').val() <= (data.exists() ? data.child('p').val() : 0) + 4 && newData.child('g').val() <= (data.exists() ? data.child('g').val() : 0) + 1"
-        }
+        ".write": false
       }
     }
   }

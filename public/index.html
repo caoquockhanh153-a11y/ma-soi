@@ -37,6 +37,18 @@
 <!-- ================= TRANG CHỦ ================= -->
 <div class="stars" aria-hidden="true"></div><div class="moonbg" aria-hidden="true"></div>
 <section id="home" class="screen">
+  <div id="meBar" class="mebar" hidden>
+    <button id="meProf" class="me-id" aria-label="Hồ sơ"><span class="me-av">🐺</span><span class="me-tx"><b id="meName">Khách</b><small id="meLv">Lv 1</small><i class="xp"><u id="meXp"></u></i></span></button>
+    <nav class="me-nav">
+      <button data-sheet="quests"><span>📜</span>Nhiệm vụ</button>
+      <button data-sheet="ach"><span>🏅</span>Thành tựu</button>
+      <button data-sheet="board"><span>🏆</span>BXH</button>
+      <button data-sheet="shop"><span>🛒</span>Cửa hàng</button>
+      <button data-sheet="hot"><span>🔥</span>Phòng hot</button>
+      <button data-sheet="events"><span>🎁</span>Sự kiện</button>
+    </nav>
+    <div class="me-money"><span class="coin">🪙 <b id="meGold">–</b></span><span class="gem">💎 <b id="meGems">–</b></span></div>
+  </div>
   <div class="home-wrap">
     <div class="hero">
       <div class="moon-hero" aria-hidden="true"><span>🐺</span></div>
@@ -124,6 +136,7 @@
   </nav>
 </section>
 
+<div id="rotate" aria-hidden="true"><div class="rot-box"><div class="rot-ico">📱</div><b>Xoay ngang điện thoại để chơi</b><small>Ma Sói được thiết kế cho màn hình ngang</small><button id="btnFull" class="btn primary">⛶ Toàn màn hình</button></div></div>
 <div id="vignette" aria-hidden="true"></div>
 <div id="sheet" class="sheet" hidden>
   <div class="sheet-back" data-close></div>
